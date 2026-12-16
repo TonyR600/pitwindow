@@ -1,3 +1,5 @@
+**English · [Deutsch](ANLEITUNG.md)**
+
 # PitWindow – Passthrough masks for Virtual Desktop
 
 PitWindow lets you see the real world at chosen spots while racing in VR – for example your wheel, your hands or your button box.
@@ -130,7 +132,7 @@ In the **desktop program** you can also change every value as a number, add game
 ## If something does not work
 
 - **Logs:** `%USERPROFILE%\PitWindow\logs\<game>.log`, in the program via *Open logs*.
-  - "Sitzung bereit" (session ready) means PitWindow is active in the game.
+  - "Session ready" means PitWindow is active in the game.
   - If the file is missing, the layer was not loaded. The game probably does not use OpenXR.
 - **Emergency off for a game:** set the environment variable `PITWINDOW_DISABLE=1`, or switch the game off in the program.
 - **Remove completely:** in the program under *System* press *Unregister* twice, then delete the folder `%USERPROFILE%\PitWindow`.

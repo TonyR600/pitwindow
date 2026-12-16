@@ -56,7 +56,7 @@ Choose "Freeform" for a mask and press *Draw shape* in the program: click to set
 - Works with OpenXR games using Direct3D 11/12 (Le Mans Ultimate, Assetto Corsa EVO, Assetto Corsa Rally, …). Games running through SteamVR/OpenVR get no masks.
 - Logs are in `%USERPROFILE%\PitWindow\logs`. Emergency off: environment variable `PITWINDOW_DISABLE=1`.
 
-The full guide is in [GUIDE.md](GUIDE.md) and on the *Guide* page inside the program.
+The full guide is in [GUIDE.md](GUIDE.md) (German: [ANLEITUNG.md](ANLEITUNG.md)) and on the *Guide* page inside the program.
 
 ### Project layout
 
@@ -145,7 +145,7 @@ Im Programm bei der Maske „Freiform“ wählen und *Form zeichnen* drücken: K
 - Läuft mit OpenXR-Spielen mit Direct3D 11/12 (Le Mans Ultimate, Assetto Corsa EVO, Assetto Corsa Rally, …). Spiele über SteamVR/OpenVR bekommen keine Masken.
 - Protokolle liegen in `%USERPROFILE%\PitWindow\logs`. Notabschaltung: Umgebungsvariable `PITWINDOW_DISABLE=1`.
 
-Die ausführliche Anleitung steht in [ANLEITUNG.md](ANLEITUNG.md) und auf der Seite *Anleitung* im Programm.
+Die ausführliche Anleitung steht in [ANLEITUNG.md](ANLEITUNG.md) (englisch: [GUIDE.md](GUIDE.md)) und auf der Seite *Anleitung* im Programm.
 
 ### Aufbau
 

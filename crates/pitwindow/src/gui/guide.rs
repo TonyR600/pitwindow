@@ -255,9 +255,9 @@ pub fn content(l: Lang, key: [u8; 3]) -> Div {
             bullet(
                 l.t("Something does not work?", "Etwas geht nicht?"),
                 l.t(
-                    "System › Open logs. \"Sitzung bereit\" (session ready) in a game's log means PitWindow is active there. No log file means the game did not load the layer (probably no OpenXR). \
+                    "System › Open logs. \"Session ready\" in a game's log means PitWindow is active there. No log file means the game did not load the layer (probably no OpenXR). \
                      Emergency off: set the environment variable PITWINDOW_DISABLE=1.",
-                    "System › Protokolle öffnen. Steht im Protokoll eines Spiels „Sitzung bereit“, ist PitWindow dort aktiv. Fehlt die Datei, hat das Spiel den Layer nicht geladen (vermutlich kein OpenXR). \
+                    "System › Protokolle öffnen. Steht im Protokoll eines Spiels „Session ready“, ist PitWindow dort aktiv. Fehlt die Datei, hat das Spiel den Layer nicht geladen (vermutlich kein OpenXR). \
                      Notabschaltung: Umgebungsvariable PITWINDOW_DISABLE=1 setzen.",
                 ),
             ),

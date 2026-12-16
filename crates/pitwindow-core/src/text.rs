@@ -143,7 +143,7 @@ mod tests {
     #[test]
     fn panel_has_text_pixels() {
         let Some(r) = TextRenderer::from_system() else {
-            eprintln!("keine Systemschrift gefunden, Test uebersprungen");
+            eprintln!("no system font found, test skipped");
             return;
         };
         let img = r.render_panel(&[Line::title("PitWindow"), Line::new("Maske 1/2: Lenkrad")], 600, 28.0);

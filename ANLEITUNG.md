@@ -1,10 +1,12 @@
+**[English](GUIDE.md) · Deutsch**
+
 # PitWindow – Passthrough-Masken für Virtual Desktop
 
 PitWindow lässt dich in VR-Rennspielen an festgelegten Stellen die echte Umgebung sehen, zum Beispiel Lenkrad, Hände oder Button-Box.
 
 **So funktioniert es:** PitWindow legt im Spielbild an den gewünschten Stellen Flächen in einer Key-Farbe (Standard: Magenta). Virtual Desktop ersetzt genau diese Farbe durch das Kamerabild der Quest 3.
 
-Dieselbe Anleitung steckt auch im Programm (*Anleitung* in der Seitenleiste), auf Deutsch und Englisch. English version: [GUIDE.md](GUIDE.md).
+Dieselbe Anleitung steckt auch im Programm (*Anleitung* in der Seitenleiste), auf Deutsch und Englisch.
 
 ![PitWindow-Programm mit Masken für Lenkrad, Button-Box, Schaltknauf und Handbremse](docs/screenshots/de/overview.png)
 
@@ -130,7 +132,7 @@ Im **Desktop-Programm** lassen sich alle Werte auch per Zahl ändern, Spiele hin
 ## Wenn etwas nicht geht
 
 - **Protokolle:** `%USERPROFILE%\PitWindow\logs\<Spiel>.log`, im Programm über *Protokolle öffnen*.
-  - Steht dort „Sitzung bereit“, ist PitWindow im Spiel aktiv.
+  - Steht dort „Session ready“, ist PitWindow im Spiel aktiv.
   - Fehlt die Datei, wurde der Layer nicht geladen. Das Spiel nutzt dann vermutlich kein OpenXR.
 - **Notabschaltung für ein Spiel:** die Umgebungsvariable `PITWINDOW_DISABLE=1` setzen, oder das Spiel im Programm ausschalten.
 - **Ganz entfernen:** im Programm unter *System* zweimal *Austragen* drücken, dann den Ordner `%USERPROFILE%\PitWindow` löschen.

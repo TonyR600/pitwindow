@@ -10,6 +10,7 @@ use pitwindow_core::config::{Anchor, Config, Mask};
 use pitwindow_core::math::{Quat, Vec3};
 use pitwindow_core::raster::{self, Image};
 use pitwindow_core::text::TextRenderer;
+use pitwindow_core::lang::Lang;
 use pitwindow_core::paths;
 use xr::Handle;
 
@@ -62,6 +63,16 @@ impl Fns {
                 locate_space: load_fn(gipa, i, c"xrLocateSpace")?,
             })
         }
+    }
+}
+
+/// Short message shown in the headset when a game with masks starts.
+fn startup_toast(l: Lang, masks: usize) -> String {
+    match (l, masks) {
+        (Lang::En, 1) => "PitWindow active (1 mask) · Ctrl+Shift+E edit · H help".into(),
+        (Lang::En, n) => format!("PitWindow active ({n} masks) · Ctrl+Shift+E edit · H help"),
+        (Lang::De, 1) => "PitWindow aktiv (1 Maske) · Strg+Umschalt+E bearbeiten · H Hilfe".into(),
+        (Lang::De, n) => format!("PitWindow aktiv ({n} Masken) · Strg+Umschalt+E bearbeiten · H Hilfe"),
     }
 }
 
@@ -156,7 +167,7 @@ impl SessionState {
                 }
                 p = (*p).next;
             }
-            let gfx = gfx.ok_or("Grafik-Schnittstelle wird nicht unterstützt (nur Direct3D 11/12)")?;
+            let gfx = gfx.ok_or("Graphics API not supported (Direct3D 11/12 only)")?;
 
             // Format waehlen.
             let mut n = 0u32;
@@ -173,7 +184,7 @@ impl SessionState {
             let (format, srgb, bgra) = *FORMATS
                 .iter()
                 .find(|(f, _, _)| formats.contains(f))
-                .ok_or_else(|| format!("kein passendes Format (angeboten: {formats:?})"))?;
+                .ok_or_else(|| format!("no suitable format (offered: {formats:?})"))?;
 
             // Systemgrenzen.
             let mut props: xr::SystemProperties = std::mem::zeroed();
@@ -199,7 +210,7 @@ impl SessionState {
                 let mut s = xr::Space::NULL;
                 let r = (fns.create_reference_space)(session, &ci, &mut s);
                 if failed(r) {
-                    log!("Referenzraum {t:?} nicht verfügbar: {r:?}");
+                    log!("Reference space {t:?} not available: {r:?}");
                     xr::Space::NULL
                 } else {
                     s
@@ -209,22 +220,22 @@ impl SessionState {
             let local = space(xr::ReferenceSpaceType::LOCAL);
             let view = space(xr::ReferenceSpaceType::VIEW);
             if local == xr::Space::NULL && stage == xr::Space::NULL {
-                return Err("weder STAGE noch LOCAL verfügbar".into());
+                return Err("neither STAGE nor LOCAL available".into());
             }
 
             let exe = crate::log::exe_name();
             let config = match Config::load(&paths::config_path()) {
                 Ok(c) => c,
                 Err(e) => {
-                    log!("Einstellungen fehlerhaft, nehme Standardwerte: {e}");
+                    log!("Settings broken, using defaults: {e}");
                     Config::default()
                 }
             };
             let profile = config.profile_index(&exe);
             log!(
-                "Sitzung bereit: {}, Format {format}, max. {max_layers} Ebenen, Profil: {}",
+                "Session ready: {}, format {format}, max. {max_layers} layers, profile: {}",
                 gfx.name(),
-                profile.map(|i| config.games[i].name.as_str()).unwrap_or("keins")
+                profile.map(|i| config.games[i].name.as_str()).unwrap_or("none")
             );
 
             Ok(SessionState {
@@ -302,12 +313,12 @@ impl SessionState {
                 if c != self.config {
                     self.config = c;
                     self.profile = self.config.profile_index(&self.exe);
-                    log!("Einstellungen neu geladen");
+                    log!("Settings reloaded");
                 }
             }
             Err(e) => {
                 // Evtl. gerade halb geschrieben: beim naechsten Mal nochmal.
-                log!("Einstellungen nicht lesbar: {e}");
+                log!("Settings not readable: {e}");
             }
         }
     }
@@ -316,9 +327,9 @@ impl SessionState {
         match self.config.save(&paths::config_path()) {
             Ok(()) => {
                 self.config_mtime = mtime();
-                log!("Einstellungen gespeichert");
+                log!("Settings saved");
             }
-            Err(e) => log!("Speichern fehlgeschlagen: {e}"),
+            Err(e) => log!("Saving failed: {e}"),
         }
         self.dirty_since = None;
     }
@@ -338,7 +349,7 @@ impl SessionState {
                 let g = &self.config.games[pi];
                 if self.config.enabled && g.enabled {
                     self.edit.toast(
-                        format!("PitWindow aktiv ({} Maske(n)) · Strg+Umschalt+E bearbeiten · H Hilfe", g.masks.len()),
+                        startup_toast(self.config.lang(), g.masks.len()),
                         now,
                         6,
                     );
@@ -384,7 +395,7 @@ impl SessionState {
                     match unsafe { self.mask_layer(i, m, self.edit.editing && i == sel, d, anchor) } {
                         Ok(Some(q)) => out.push(q),
                         Ok(None) => {}
-                        Err(e) => self.error(&format!("Maske {}: {e}", i + 1)),
+                        Err(e) => self.error(&format!("Mask {}: {e}", i + 1)),
                     }
                 }
             }
@@ -400,7 +411,7 @@ impl SessionState {
             match unsafe { self.cross_layer(dist) } {
                 Ok(Some(q)) => out.push(q),
                 Ok(None) => {}
-                Err(e) => self.error(&format!("Fadenkreuz: {e}")),
+                Err(e) => self.error(&format!("Crosshair: {e}")),
             }
         }
 
@@ -409,7 +420,7 @@ impl SessionState {
                 match unsafe { self.hud_layer(&lines) } {
                     Ok(Some(q)) => out.push(q),
                     Ok(None) => {}
-                    Err(e) => self.error(&format!("Anzeige: {e}")),
+                    Err(e) => self.error(&format!("HUD: {e}")),
                 }
             }
         }
@@ -419,10 +430,10 @@ impl SessionState {
     fn error(&mut self, msg: &str) {
         self.errors += 1;
         if self.errors <= 10 {
-            log!("Fehler: {msg}");
+            log!("Error: {msg}");
         }
         if self.errors >= MAX_ERRORS {
-            log!("Zu viele Fehler – PitWindow ist für diese Sitzung abgeschaltet");
+            log!("Too many errors – PitWindow is switched off for this session");
             self.disabled = true;
         }
     }
@@ -517,7 +528,7 @@ impl SessionState {
         let text = self.text.take().unwrap_or_else(|| {
             let r = TextRenderer::from_system();
             if r.is_none() {
-                log!("Keine Systemschrift gefunden – keine Textanzeige");
+                log!("No system font found – no text display");
             }
             r
         });
@@ -593,7 +604,7 @@ impl SessionState {
                 Ok(i) if !i.is_empty() => i,
                 Ok(_) => {
                     (self.fns.destroy_swapchain)(sc);
-                    return Err("Swapchain ohne Bilder".into());
+                    return Err("swapchain without images".into());
                 }
                 Err(r) => {
                     (self.fns.destroy_swapchain)(sc);
@@ -643,10 +654,10 @@ impl SessionState {
                 }
             }
             if !ok {
-                return Err("xrWaitSwapchainImage: Zeitüberschreitung".into());
+                return Err("xrWaitSwapchainImage: timeout".into());
             }
-            let target = *slot.images.get(index as usize).ok_or("ungültiger Bildindex")?;
-            let up = self.gfx.upload(target, &img).map_err(|e| format!("Hochladen: {e}"));
+            let target = *slot.images.get(index as usize).ok_or("invalid image index")?;
+            let up = self.gfx.upload(target, &img).map_err(|e| format!("upload: {e}"));
             let rel = xr::SwapchainImageReleaseInfo { ty: xr::SwapchainImageReleaseInfo::TYPE, next: std::ptr::null() };
             let r = (self.fns.release_swapchain_image)(slot.swapchain, &rel);
             up?;
@@ -682,7 +693,7 @@ impl SessionState {
         self.stage = xr::Space::NULL;
         self.local = xr::Space::NULL;
         self.view = xr::Space::NULL;
-        log!("Sitzung beendet nach {} Frames", self.frames);
+        log!("Session ended after {} frames", self.frames);
     }
 
 }

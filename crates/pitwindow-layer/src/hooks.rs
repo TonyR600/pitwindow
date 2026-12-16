@@ -52,7 +52,7 @@ fn guard(fallback: xr::Result, f: impl FnOnce() -> xr::Result) -> xr::Result {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(r) => r,
         Err(p) => {
-            log!("Interner Fehler (abgefangen): {}", panic_text(&*p));
+            log!("Internal error (caught): {}", panic_text(&*p));
             fallback
         }
     }
@@ -98,7 +98,7 @@ pub unsafe fn negotiate(
         rq.layer_api_version = api;
         rq.get_instance_proc_addr = Some(hook_gipa);
         rq.create_api_layer_instance = Some(create_api_layer_instance);
-        log!("Mit dem OpenXR-Loader verbunden ({})", crate::log::exe_name());
+        log!("Connected to the OpenXR loader ({})", crate::log::exe_name());
         xr::Result::SUCCESS
     }
 }
@@ -115,7 +115,7 @@ unsafe extern "system" fn create_api_layer_instance(
         let next = *(*layer_info).next_info;
         let name = CStr::from_ptr(next.layer_name.as_ptr());
         if name.to_bytes() != LAYER_NAME.as_bytes() {
-            log!("Unerwartete Layer-Kette: {name:?}");
+            log!("Unexpected layer chain: {name:?}");
             return xr::Result::ERROR_INITIALIZATION_FAILED;
         }
         let (Some(next_gipa), Some(next_create)) = (next.next_get_instance_proc_addr, next.next_create_api_layer_instance) else {
@@ -125,7 +125,7 @@ unsafe extern "system" fn create_api_layer_instance(
         li.next_info = next.next;
         let r = next_create(info, &li, out);
         if r.into_raw() < 0 {
-            log!("Instanz konnte nicht angelegt werden: {r:?}");
+            log!("Instance could not be created: {r:?}");
             return r;
         }
         let handle = *out;
@@ -134,7 +134,7 @@ unsafe extern "system" fn create_api_layer_instance(
         if !info.is_null() {
             let app = CStr::from_ptr((*info).application_info.application_name.as_ptr()).to_string_lossy();
             let engine = CStr::from_ptr((*info).application_info.engine_name.as_ptr()).to_string_lossy();
-            log!("Instanz angelegt: Anwendung „{app}“, Engine „{engine}“");
+            log!("Instance created: application \"{app}\", engine \"{engine}\"");
         }
 
         let core = (|| {
@@ -146,12 +146,12 @@ unsafe extern "system" fn create_api_layer_instance(
             ))
         })();
         let Some((destroy_instance, create_session, destroy_session, end_frame)) = core else {
-            log!("Grundfunktionen fehlen – PitWindow bleibt passiv");
+            log!("Basic functions missing – PitWindow stays passive");
             return r;
         };
         let fns = Fns::load(next_gipa, handle);
         if fns.is_none() {
-            log!("Benötigte Funktionen fehlen – PitWindow bleibt passiv");
+            log!("Required functions missing – PitWindow stays passive");
         }
         let inst = Arc::new(Instance { next_gipa, destroy_instance, create_session, destroy_session, end_frame, fns });
         INSTANCES.write().unwrap_or_else(|e| e.into_inner()).insert(handle.into_raw(), inst);
@@ -245,11 +245,11 @@ unsafe extern "system" fn hook_create_session(
             Some(fns) => match catch_unwind(AssertUnwindSafe(|| SessionState::new(inst, fns, &*info, session))) {
                 Ok(Ok(s)) => Some(Arc::new(Mutex::new(s))),
                 Ok(Err(e)) => {
-                    log!("PitWindow bleibt in dieser Sitzung passiv: {e}");
+                    log!("PitWindow stays passive in this session: {e}");
                     None
                 }
                 Err(p) => {
-                    log!("Interner Fehler beim Sitzungsstart: {}", panic_text(&*p));
+                    log!("Internal error at session start: {}", panic_text(&*p));
                     None
                 }
             },
@@ -289,7 +289,7 @@ unsafe extern "system" fn hook_end_frame(session: xr::Session, info: *const xr::
         let extra = match catch_unwind(AssertUnwindSafe(|| st.prepare_frame(&*info))) {
             Ok(v) => v,
             Err(p) => {
-                log!("Interner Fehler im Frame (abgefangen): {}", panic_text(&*p));
+                log!("Internal error in frame (caught): {}", panic_text(&*p));
                 Vec::new()
             }
         };
@@ -308,7 +308,7 @@ unsafe extern "system" fn hook_end_frame(session: xr::Session, info: *const xr::
         patched.layers = layers.as_ptr();
         let r = (inst.end_frame)(session, &patched);
         if r.into_raw() < 0 {
-            log!("xrEndFrame mit Masken abgelehnt: {r:?} – sende ohne Masken");
+            log!("xrEndFrame with masks rejected: {r:?} – sending without masks");
             drop(st);
             return (inst.end_frame)(session, info);
         }

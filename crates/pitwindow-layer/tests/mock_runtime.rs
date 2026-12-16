@@ -736,7 +736,7 @@ unsafe fn run_session(api: &Api, home: &std::path::Path, d3d12: bool) {
         let layers = end_frame(api, s, 1);
         assert_eq!(layers.len(), 3);
         assert_eq!(layers[1].quad.unwrap().sub_image.swapchain, mask.sub_image.swapchain);
-        assert_eq!(with(|m| m.swapchains[&mask.sub_image.swapchain.into_raw()].next), before, "kein unnoetiger Upload");
+        assert_eq!(with(|m| m.swapchains[&mask.sub_image.swapchain.into_raw()].next), before, "no needless upload");
 
         // Einstellungen aendern sich auf der Platte -> wird live uebernommen.
         std::thread::sleep(std::time::Duration::from_millis(1200));
@@ -798,6 +798,6 @@ fn layer_against_simulated_runtime() {
     }
     let log = std::fs::read_to_string(home.join("logs").join("TestGame.log")).unwrap();
     assert!(log.contains("Direct3D 11") && log.contains("Direct3D 12"), "{log}");
-    assert!(!log.contains("Fehler"), "{log}");
+    assert!(!log.contains("Error"), "{log}");
     let _ = std::fs::remove_dir_all(&home);
 }
