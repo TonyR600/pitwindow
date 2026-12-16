@@ -227,12 +227,23 @@ impl PitApp {
             _tick: tick,
         };
         // Startansicht (fuer Bildschirmfotos und Tests).
-        match std::env::var("PITWINDOW_GUI_START").as_deref() {
-            Ok("keys") => app.page = Page::Hotkeys,
-            Ok("settings") => app.page = Page::Settings,
-            Ok("system") => app.page = Page::System,
-            Ok("shape") => app.open_shape_editor(),
-            _ => {}
+        // "mask2" waehlt die dritte Maske, "shape2" oeffnet zusaetzlich den Freiform-Editor.
+        let start = std::env::var("PITWINDOW_GUI_START").unwrap_or_default();
+        let index = |prefix: &str| start.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok().or(Some(0)));
+        match start.as_str() {
+            "keys" => app.page = Page::Hotkeys,
+            "settings" => app.page = Page::Settings,
+            "system" => app.page = Page::System,
+            _ => {
+                if let Some(i) = index("shape") {
+                    app.mask = i;
+                    app.clamp_selection();
+                    app.open_shape_editor();
+                } else if let Some(i) = index("mask") {
+                    app.mask = i;
+                    app.clamp_selection();
+                }
+            }
         }
         app
     }
@@ -1376,8 +1387,13 @@ impl PitApp {
             );
         }
 
-        let mut size_fields: Vec<AnyElement> = vec![self.scrub(Field::Width, true, cx).into_any_element(), self.scrub(Field::Height, true, cx).into_any_element()];
-        if matches!(shape, Shape::Ring | Shape::RoundedRectangle) {
+        // Mit drittem Feld (Ringbreite/Ecken) ist kein Platz fuer die -/+ Knoepfe.
+        let has_param = matches!(shape, Shape::Ring | Shape::RoundedRectangle);
+        let mut size_fields: Vec<AnyElement> = vec![
+            self.scrub(Field::Width, !has_param, cx).into_any_element(),
+            self.scrub(Field::Height, !has_param, cx).into_any_element(),
+        ];
+        if has_param {
             size_fields.push(self.scrub(Field::Param, false, cx).into_any_element());
         }
         body = body

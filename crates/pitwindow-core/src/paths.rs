@@ -24,7 +24,12 @@ pub fn home_dir() -> PathBuf {
     base.join("PitWindow")
 }
 
+/// Einstellungsdatei. `PITWINDOW_CONFIG` lenkt nur diese Datei um, etwa um das
+/// Desktop-Programm mit Beispielmasken zu oeffnen.
 pub fn config_path() -> PathBuf {
+    if let Some(p) = std::env::var_os("PITWINDOW_CONFIG") {
+        return PathBuf::from(p);
+    }
     home_dir().join("config.toml")
 }
 

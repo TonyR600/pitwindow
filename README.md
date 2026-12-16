@@ -4,12 +4,24 @@ Passthrough-Masken für VR-Rennspiele mit der Quest und Virtual Desktop.
 
 PitWindow ist ein OpenXR-API-Layer für Windows. Er zeichnet an frei festgelegten Stellen im Spielbild Flächen in einer Key-Farbe. Der Chroma Key von Virtual Desktop ersetzt diese Farbe durch das Kamerabild der Quest, sodass du dort die echte Umgebung siehst: Lenkrad, Hände, Button-Box.
 
+![Desktop-Programm mit vier Masken für Le Mans Ultimate](docs/screenshots/uebersicht.png)
+
 - Masken als Ellipse, Rechteck, abgerundetes Rechteck, Ring oder freie Form aus angeklickten Punkten
 - Einstellen im Headset per Tastenkürzel, während das Spiel läuft, oder im Desktop-Programm
 - Profile pro Spiel, erkannt an der `.exe`
 - Direct3D 11 und 12, raumfest oder an der Sitzposition verankert
 
 Die ausführliche Anleitung steht in [ANLEITUNG.md](ANLEITUNG.md).
+
+## Screenshots
+
+| Freie Form aus Punkten | Tastenkürzel fürs Headset |
+|---|---|
+| ![Freiform-Editor](docs/screenshots/freiform.png) | ![Tastenkürzel](docs/screenshots/tastenkuerzel.png) |
+| **Key-Farbe und Virtual-Desktop-Einstellung** | |
+| ![Key-Farbe](docs/screenshots/keyfarbe.png) | |
+
+Das Desktop-Programm ist mit [GPUI](https://github.com/zed-industries/zed/tree/main/crates/gpui) (über [gpui-component](https://github.com/longbridge/gpui-component)) geschrieben, ohne Webview.
 
 ## Aufbau
 

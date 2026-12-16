@@ -4,18 +4,25 @@ PitWindow lässt dich in VR-Rennspielen an festgelegten Stellen die echte Umgebu
 
 **So funktioniert es:** PitWindow legt im Spielbild an den gewünschten Stellen Flächen in einer Key-Farbe (Standard: Magenta). Virtual Desktop ersetzt genau diese Farbe durch das Kamerabild der Quest 3.
 
+![PitWindow-Programm mit Masken für Lenkrad, Button-Box, Schaltknauf und Handbremse](docs/screenshots/uebersicht.png)
+
 ## Einmalig einrichten
 
 1. **Virtual Desktop** am PC (Streamer) und auf der Quest öffnen, dann im Headset *Streaming › VR Passthrough* aufrufen:
    - Passthrough-Modus auf **Chroma Key** stellen.
    - Farbe **R 255, G 0, B 255** einstellen (Magenta), also dieselbe Farbe wie im PitWindow-Programm.
    - Falls am Rand der Masken ein dünner farbiger Saum bleibt, die Toleranz (Similarity/Smoothness) leicht erhöhen.
+   - Die Farbe steht im Programm unter *Key-Farbe & Technik*:
+
+   ![Seite Key-Farbe & Technik](docs/screenshots/keyfarbe.png)
 2. **PitWindow** aus dem Startmenü öffnen. Oben rechts muss „Layer aktiv“ stehen. Falls nicht, links unten *System* öffnen und auf *Installieren* drücken.
 3. Spiel wie gewohnt über Virtual Desktop starten (bei LMU, ACE und AC Rally auch über den Sim-QVFR-Launcher).
 
 ## Masken einstellen
 
-Am einfachsten geht das **im Headset**, während das Spiel läuft. Alle Tasten werden zusammen mit **Strg+Umschalt** gedrückt.
+Am einfachsten geht das **im Headset**, während das Spiel läuft. Alle Tasten werden zusammen mit **Strg+Umschalt** gedrückt. Im Programm stehen sie unter *Tastenkürzel*:
+
+![Seite Tastenkürzel](docs/screenshots/tastenkuerzel.png)
 
 **Allgemein**
 
@@ -85,6 +92,8 @@ Statt Ellipse oder Rechteck kannst du die Umrisse selbst festlegen, zum Beispiel
 5. **Strg+Umschalt+R** rundet die Kanten weich ab.
 
 **Im Desktop-Programm:** Bei der Maske die Form „Freiform“ wählen und *Form zeichnen* drücken.
+
+![Freiform-Editor mit der Maske für den Schaltknauf](docs/screenshots/freiform.png)
 
 - Klick ins Bild setzt einen Punkt, ein Klick auf eine Kante fügt dort einen ein.
 - Punkte lassen sich ziehen, Rechtsklick löscht einen.
