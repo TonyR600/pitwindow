@@ -1,6 +1,7 @@
 //! Das Hauptfenster.
 
 mod fields;
+mod guide;
 mod stage;
 mod style;
 
@@ -14,6 +15,7 @@ use gpui_kit::component::{Theme, TitleBar};
 use gpui_kit::prelude::FluentBuilder as _;
 use gpui_kit::*;
 use pitwindow_core::config::{Anchor, Config, GameProfile, Mask, Shape};
+use pitwindow_core::lang::{Lang, Language, tr};
 use pitwindow_core::paths;
 
 use fields::Field;
@@ -96,6 +98,7 @@ fn to_polygon(m: &mut Mask) {
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Game,
+    Guide,
     Hotkeys,
     Settings,
     System,
@@ -138,6 +141,7 @@ pub struct PitApp {
     game_exe: Entity<InputState>,
     mask_name: Entity<InputState>,
     inputs_for: Option<(usize, usize)>,
+    inputs_lang: Option<Lang>,
     _subs: Vec<Subscription>,
     _tick: Task<()>,
 }
@@ -148,13 +152,13 @@ impl PitApp {
         let cfg = match Config::load(&paths::config_path()) {
             Ok(c) => c,
             Err(e) => {
-                toasts.push((format!("Einstellungsdatei fehlerhaft, Standardwerte geladen: {e}").into(), true, Instant::now()));
+                toasts.push((tr(format!("Settings file is broken, defaults loaded: {e}"), format!("Einstellungsdatei fehlerhaft, Standardwerte geladen: {e}")).into(), true, Instant::now()));
                 Config::default()
             }
         };
-        let game_name = cx.new(|cx| InputState::new(window, cx).placeholder("Name des Spiels"));
-        let game_exe = cx.new(|cx| InputState::new(window, cx).placeholder("z. B. Le Mans Ultimate.exe"));
-        let mask_name = cx.new(|cx| InputState::new(window, cx).placeholder("Name der Maske"));
+        let game_name = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Game name", "Name des Spiels")));
+        let game_exe = cx.new(|cx| InputState::new(window, cx).placeholder(tr("e.g. Le Mans Ultimate.exe", "z. B. Le Mans Ultimate.exe")));
+        let mask_name = cx.new(|cx| InputState::new(window, cx).placeholder(tr("Mask name", "Name der Maske")));
         let subs = vec![
             cx.subscribe_in(&game_name, window, |this, s, e: &InputEvent, _, cx| {
                 if matches!(e, InputEvent::Change) {
@@ -223,6 +227,7 @@ impl PitApp {
             game_exe,
             mask_name,
             inputs_for: None,
+            inputs_lang: None,
             _subs: subs,
             _tick: tick,
         };
@@ -231,6 +236,7 @@ impl PitApp {
         let start = std::env::var("PITWINDOW_GUI_START").unwrap_or_default();
         let index = |prefix: &str| start.strip_prefix(prefix).and_then(|n| n.parse::<usize>().ok().or(Some(0)));
         match start.as_str() {
+            "guide" => app.page = Page::Guide,
             "keys" => app.page = Page::Hotkeys,
             "settings" => app.page = Page::Settings,
             "system" => app.page = Page::System,
@@ -283,7 +289,7 @@ impl PitApp {
                 self.save_now();
                 if self.save_error.is_some() && !had_error {
                     let e = self.save_error.clone().unwrap_or_default();
-                    self.toast(format!("Speichern fehlgeschlagen: {e}"), true);
+                    self.toast(tr(format!("Saving failed: {e}"), format!("Speichern fehlgeschlagen: {e}")), true);
                 }
                 changed = true;
             }
@@ -332,7 +338,18 @@ impl PitApp {
         self.mask = self.mask.min(n.saturating_sub(1));
     }
 
+    fn lang(&self) -> Lang {
+        self.cfg.lang()
+    }
+
     fn sync_inputs(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let lang = self.lang();
+        if self.inputs_lang != Some(lang) {
+            self.inputs_lang = Some(lang);
+            self.game_name.update(cx, |s, cx| s.set_placeholder(lang.t("Game name", "Name des Spiels"), window, cx));
+            self.game_exe.update(cx, |s, cx| s.set_placeholder(lang.t("e.g. Le Mans Ultimate.exe", "z. B. Le Mans Ultimate.exe"), window, cx));
+            self.mask_name.update(cx, |s, cx| s.set_placeholder(lang.t("Mask name", "Name der Maske"), window, cx));
+        }
         if self.inputs_for == Some((self.game, self.mask)) {
             return;
         }
@@ -479,7 +496,7 @@ impl PitApp {
                 };
                 if se.points.len() > pitwindow_core::config::MAX_POINTS {
                     se.points.remove(idx);
-                    self.toast(format!("Höchstens {} Punkte", pitwindow_core::config::MAX_POINTS), true);
+                    self.toast(tr(format!("At most {} points", pitwindow_core::config::MAX_POINTS), format!("Höchstens {} Punkte", pitwindow_core::config::MAX_POINTS)), true);
                 } else {
                     self.drag = Some(Drag::Point { idx });
                     self.commit_shape();
@@ -567,9 +584,9 @@ impl PitApp {
     fn titlebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let saving = self.cfg != self.saved;
         let save_state = match (&self.save_error, saving) {
-            (Some(_), _) => div().flex().items_center().gap_1p5().text_xs().text_color(c(RED)).child(icon_sm(ic::ALERT, RED)).child("Nicht gespeichert"),
-            (None, true) => div().text_xs().text_color(c(SUBTLE)).child("Speichert …"),
-            (None, false) => div().flex().items_center().gap_1p5().text_xs().text_color(c(SUBTLE)).child(icon_sm(ic::CHECK, SUBTLE)).child("Gespeichert"),
+            (Some(_), _) => div().flex().items_center().gap_1p5().text_xs().text_color(c(RED)).child(icon_sm(ic::ALERT, RED)).child(tr("Not saved", "Nicht gespeichert")),
+            (None, true) => div().text_xs().text_color(c(SUBTLE)).child(tr("Saving …", "Speichert …")),
+            (None, false) => div().flex().items_center().gap_1p5().text_xs().text_color(c(SUBTLE)).child(icon_sm(ic::CHECK, SUBTLE)).child(tr("Saved", "Gespeichert")),
         };
         let ok = self.status.ok();
         TitleBar::new().child(
@@ -595,7 +612,7 @@ impl PitApp {
                                 .child(icon_sm(ic::SCAN, 0xffffff)),
                         )
                         .child(div().text_sm().font_weight(FontWeight::SEMIBOLD).child("PitWindow"))
-                        .child(div().text_xs().text_color(c(SUBTLE)).child("Passthrough-Masken für Virtual Desktop")),
+                        .child(div().text_xs().text_color(c(SUBTLE)).child(tr("Passthrough masks for Virtual Desktop", "Passthrough-Masken für Virtual Desktop"))),
                 )
                 .child(
                     div()
@@ -603,26 +620,56 @@ impl PitApp {
                         .items_center()
                         .gap_4()
                         .child(save_state)
+                        .child(self.lang_switch(cx))
                         .child(
                             div()
                                 .id("status-pill")
+                                .occlude()
                                 .cursor_pointer()
                                 .on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                     this.page = Page::System;
                                     cx.notify();
                                 }))
-                                .child(status_pill(ok, if ok { "Layer aktiv" } else { "Layer nicht installiert" })),
+                                .child(status_pill(ok, if ok { tr("Layer active", "Layer aktiv") } else { tr("Layer not installed", "Layer nicht installiert") })),
                         )
-                        .child(
+                        .child(div().id("master-wrap").occlude().child(
                             Switch::new("master")
                                 .checked(self.cfg.enabled)
-                                .label("Masken an")
+                                .label(tr("Masks on", "Masken an"))
                                 .on_click(cx.listener(|this, v: &bool, _, cx| {
                                     this.cfg.enabled = *v;
                                     cx.notify();
                                 })),
-                        ),
+                        )),
                 ),
+        )
+    }
+
+    /// Kleiner Umschalter EN | DE in der Titelleiste.
+    fn lang_switch(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let cur = self.lang();
+        div().id("lang-switch").occlude().flex().p_0p5().rounded_lg().bg(c(FIELD)).border_1().border_color(c(BORDER)).children(
+            [(Lang::En, Language::En, "EN"), (Lang::De, Language::De, "DE")].map(|(l, setting, label)| {
+                let on = cur == l;
+                div()
+                    .id(label)
+                    .px_2()
+                    .h_6()
+                    .flex()
+                    .items_center()
+                    .rounded_md()
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .cursor_pointer()
+                    .text_color(c(if on { TEXT } else { SUBTLE }))
+                    .when(on, |d| d.bg(c(BORDER_HI)))
+                    .hover(|s| s.text_color(c(TEXT)))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                        this.cfg.language = setting;
+                        cx.notify();
+                    }))
+            }),
         )
     }
 
@@ -656,12 +703,14 @@ impl PitApp {
         let games = self.cfg.games.iter().enumerate().map(|(i, g)| {
             let selected = self.page == Page::Game && i == self.game;
             let active = g.enabled && !g.masks.is_empty();
-            let sub = format!(
-                "{} Maske{} · {}",
-                g.masks.len(),
-                if g.masks.len() == 1 { "" } else { "n" },
-                if g.exe.is_empty() { "keine .exe" } else { g.exe.as_str() }
-            );
+            let n = g.masks.len();
+            let exe = if g.exe.is_empty() { tr("no .exe", "keine .exe") } else { g.exe.as_str() };
+            let sub = match (self.lang(), n) {
+                (Lang::En, 1) => format!("1 mask · {exe}"),
+                (Lang::En, _) => format!("{n} masks · {exe}"),
+                (Lang::De, 1) => format!("1 Maske · {exe}"),
+                (Lang::De, _) => format!("{n} Masken · {exe}"),
+            };
             div()
                 .id(("game", i))
                 .relative()
@@ -718,7 +767,7 @@ impl PitApp {
                     .items_center()
                     .justify_between()
                     .pr_2()
-                    .child(section_label("Spiele"))
+                    .child(section_label(tr("Games", "Spiele")))
                     .child(icon_button("add-game", ic::PLUS, MUTED).mt_2().on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         this.cfg.games.push(GameProfile::default());
                         let i = this.cfg.games.len() - 1;
@@ -736,7 +785,7 @@ impl PitApp {
                     .overflow_y_scroll()
                     .children(games)
                     .when(!missing.is_empty(), |d| {
-                        d.child(section_label("Schon mit VR gestartet")).children(missing.into_iter().enumerate().map(|(i, exe)| {
+                        d.child(section_label(tr("Already started in VR", "Schon mit VR gestartet"))).children(missing.into_iter().enumerate().map(|(i, exe)| {
                             let name = exe.trim_end_matches(".exe").to_string();
                             div()
                                 .id(("seen", i))
@@ -770,8 +819,9 @@ impl PitApp {
                     .py_2()
                     .border_t_1()
                     .border_color(c(BORDER))
-                    .child(self.nav_item("nav-keys", ic::KEYBOARD, "Tastenkürzel", Page::Hotkeys, cx))
-                    .child(self.nav_item("nav-settings", ic::PALETTE, "Key-Farbe & Technik", Page::Settings, cx))
+                    .child(self.nav_item("nav-guide", ic::BOOK, tr("Guide", "Anleitung"), Page::Guide, cx))
+                    .child(self.nav_item("nav-keys", ic::KEYBOARD, tr("Hotkeys", "Tastenkürzel"), Page::Hotkeys, cx))
+                    .child(self.nav_item("nav-settings", ic::PALETTE, tr("Key color & settings", "Key-Farbe & Technik"), Page::Settings, cx))
                     .child(self.nav_item("nav-system", ic::MONITOR, "System", Page::System, cx)),
             )
     }
@@ -860,9 +910,9 @@ impl PitApp {
                 .justify_center()
                 .gap_3()
                 .child(icon(ic::GAMEPAD, SUBTLE).size_10())
-                .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child("Noch kein Spiel"))
-                .child(div().text_sm().text_color(c(MUTED)).child("Lege ein Profil an – erkannt wird das Spiel am Namen seiner .exe."))
-                .child(button("empty-add", Some(ic::PLUS), "Spiel hinzufügen", Btn::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                .child(div().text_lg().font_weight(FontWeight::SEMIBOLD).child(tr("No game yet", "Noch kein Spiel")))
+                .child(div().text_sm().text_color(c(MUTED)).child(tr("Create a profile – the game is recognised by the name of its .exe.", "Lege ein Profil an – erkannt wird das Spiel am Namen seiner .exe.")))
+                .child(button("empty-add", Some(ic::PLUS), tr("Add game", "Spiel hinzufügen"), Btn::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     this.cfg.games.push(GameProfile::default());
                     this.select_game(0);
                     cx.notify();
@@ -893,7 +943,7 @@ impl PitApp {
                             .flex_col()
                             .gap_1()
                             .w(px(260.0))
-                            .child(div().text_xs().text_color(c(SUBTLE)).child("Spiel"))
+                            .child(div().text_xs().text_color(c(SUBTLE)).child(tr("Game", "Spiel")))
                             .child(Input::new(&self.game_name)),
                     )
                     .child(
@@ -902,7 +952,7 @@ impl PitApp {
                             .flex_col()
                             .gap_1()
                             .w(px(260.0))
-                            .child(div().text_xs().text_color(c(SUBTLE)).child("Programmdatei (.exe)"))
+                            .child(div().text_xs().text_color(c(SUBTLE)).child(tr("Program file (.exe)", "Programmdatei (.exe)")))
                             .child(Input::new(&self.game_exe)),
                     ),
             )
@@ -919,7 +969,7 @@ impl PitApp {
                             .bg(c(FIELD))
                             .border_1()
                             .border_color(c(BORDER))
-                            .children([(Anchor::Stage, "Raumfest"), (Anchor::Local, "Sitzposition")].map(|(a, label)| {
+                            .children([(Anchor::Stage, tr("Room-fixed", "Raumfest")), (Anchor::Local, tr("Seated", "Sitzposition"))].map(|(a, label)| {
                                 let on = anchor == a;
                                 div()
                                     .id(label)
@@ -942,20 +992,20 @@ impl PitApp {
                                     }))
                             })),
                     )
-                    .child(Switch::new("game-enabled").checked(enabled).label("Aktiv").on_click(cx.listener(|this, v: &bool, _, cx| {
+                    .child(Switch::new("game-enabled").checked(enabled).label(tr("Active", "Aktiv")).on_click(cx.listener(|this, v: &bool, _, cx| {
                         if let Some(g) = this.cfg.games.get_mut(this.game) {
                             g.enabled = *v;
                         }
                         cx.notify();
                     })))
                     .child(
-                        button("del-game", Some(ic::TRASH), if armed { "Wirklich löschen?" } else { "" }, if armed { Btn::Danger } else { Btn::Ghost })
+                        button("del-game", Some(ic::TRASH), if armed { tr("Really delete?", "Wirklich löschen?") } else { "" }, if armed { Btn::Danger } else { Btn::Ghost })
                             .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                                 let key = format!("game-{}", this.game);
                                 if this.confirmed(&key) && this.game < this.cfg.games.len() {
                                     let name = this.cfg.games.remove(this.game).name;
                                     this.select_game(this.game.saturating_sub(1));
-                                    this.toast(format!("„{name}“ entfernt"), false);
+                                    this.toast(tr(format!("\"{name}\" removed"), format!("„{name}“ entfernt")), false);
                                 }
                                 cx.notify();
                             })),
@@ -1027,7 +1077,7 @@ impl PitApp {
         let grid_cm = {
             let b = self.stage_bounds.get();
             let s = if b.size.width.as_f32() > 1.0 { stage::grid_step(Xf::fit(b, &rect).scale) } else { 0.1 };
-            format!("Raster {} cm", (s * 100.0).round())
+            format!("{} {} cm", tr("Grid", "Raster"), (s * 100.0).round())
         };
 
         let info = match &self.shape_edit {
@@ -1036,9 +1086,9 @@ impl PitApp {
                 div()
                     .text_xs()
                     .text_color(c(if n < 3 { AMBER } else { SUBTLE }))
-                    .child(if n < 3 { format!("{n} Punkte – mindestens 3 · {grid_cm}") } else { format!("{n} Punkte · {grid_cm}") })
+                    .child(if n < 3 { tr(format!("{n} points – at least 3 · {grid_cm}"), format!("{n} Punkte – mindestens 3 · {grid_cm}")) } else { format!("{n} {} · {grid_cm}", tr("points", "Punkte")) })
             }
-            None => div().text_xs().text_color(c(SUBTLE)).child(format!("Ansicht von vorne · {grid_cm}")),
+            None => div().text_xs().text_color(c(SUBTLE)).child(format!("{} · {grid_cm}", tr("Front view", "Ansicht von vorne"))),
         };
 
         let floating = self.shape_edit.as_ref().map(|se| {
@@ -1057,7 +1107,7 @@ impl PitApp {
                 .cursor(CursorStyle::Arrow)
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
-                .child(Switch::new("smooth-edit").checked(smooth).label("Glätten").on_click(cx.listener(|this, v: &bool, _, cx| {
+                .child(Switch::new("smooth-edit").checked(smooth).label(tr("Smooth", "Glätten")).on_click(cx.listener(|this, v: &bool, _, cx| {
                     if let Some(se) = &this.shape_edit {
                         let (g, mi) = (se.game, se.mask);
                         if let Some(m) = this.cfg.games.get_mut(g).and_then(|g| g.masks.get_mut(mi)) {
@@ -1068,14 +1118,14 @@ impl PitApp {
                     cx.notify();
                 })))
                 .child(div().w(px(1.0)).h_5().mx_1().bg(c(BORDER_HI)))
-                .child(button("shape-clear", Some(ic::UNDO), "Neu zeichnen", Btn::Ghost).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                .child(button("shape-clear", Some(ic::UNDO), tr("Redraw", "Neu zeichnen"), Btn::Ghost).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     if let Some(se) = this.shape_edit.as_mut() {
                         se.points.clear();
                     }
-                    this.toast("Klicke die Umrisspunkte nacheinander an", false);
+                    this.toast(tr("Click the outline points one after another", "Klicke die Umrisspunkte nacheinander an"), false);
                     cx.notify();
                 })))
-                .child(button("shape-center", Some(ic::CENTER), "Zentrieren", Btn::Ghost).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                .child(button("shape-center", Some(ic::CENTER), tr("Center", "Zentrieren"), Btn::Ghost).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     if let Some(se) = this.shape_edit.as_mut() {
                         let pts = se.points.clone();
                         let (g, mi) = (se.game, se.mask);
@@ -1089,9 +1139,9 @@ impl PitApp {
                     }
                     cx.notify();
                 })))
-                .child(button("shape-done", Some(ic::CHECK), "Fertig", Btn::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                .child(button("shape-done", Some(ic::CHECK), tr("Done", "Fertig"), Btn::Primary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                     if this.shape_edit.as_ref().is_some_and(|s| s.points.len() < 3) {
-                        this.toast("Zu wenige Punkte – die bisherige Form bleibt", true);
+                        this.toast(tr("Too few points – the previous shape stays", "Zu wenige Punkte – die bisherige Form bleibt"), true);
                     }
                     this.shape_edit = None;
                     cx.notify();
@@ -1099,9 +1149,9 @@ impl PitApp {
         });
 
         let hint = if editing {
-            "Klick setzt einen Punkt · Klick auf eine Kante fügt ein · Punkte ziehen · Rechtsklick löscht · Mausrad zoomt"
+            tr("Click sets a point · click on an edge inserts one · drag points · right-click deletes · wheel zooms", "Klick setzt einen Punkt · Klick auf eine Kante fügt ein · Punkte ziehen · Rechtsklick löscht · Mausrad zoomt")
         } else {
-            "Maske anklicken und ziehen verschiebt sie · Mausrad über der Maske ändert die Größe"
+            tr("Click and drag a mask to move it · mouse wheel over a mask changes its size", "Maske anklicken und ziehen verschiebt sie · Mausrad über der Maske ändert die Größe")
         };
 
         card()
@@ -1114,7 +1164,7 @@ impl PitApp {
                     .items_center()
                     .justify_between()
                     .pr_3()
-                    .child(card_header(if editing { "Freiform bearbeiten" } else { "Vorschau" }, if editing { ic::PEN } else { ic::LAYERS }))
+                    .child(card_header(if editing { tr("Edit freeform", "Freiform bearbeiten") } else { tr("Preview", "Vorschau") }, if editing { ic::PEN } else { ic::LAYERS }))
                     .child(div().pt_2().child(info)),
             )
             .child(
@@ -1197,7 +1247,7 @@ impl PitApp {
                         .child(div().text_sm().font_weight(FontWeight::MEDIUM).text_color(c(if m.enabled { TEXT } else { MUTED })).truncate().child(m.name.clone()))
                         .child(div().text_xs().text_color(c(SUBTLE)).child(format!(
                             "{} · {:.0} × {:.0} cm",
-                            m.shape.short_label(),
+                            m.shape.short_label(self.lang()),
                             m.width * 100.0,
                             m.height * 100.0
                         ))),
@@ -1216,7 +1266,7 @@ impl PitApp {
                     if let Some(g) = this.cfg.games.get_mut(this.game) {
                         if let Some(m) = g.masks.get(i) {
                             let mut m = m.clone();
-                            m.name = format!("{} Kopie", m.name);
+                            m.name = format!("{} {}", m.name, tr("copy", "Kopie"));
                             m.position[0] += 0.05;
                             g.masks.insert(i + 1, m);
                             this.select_mask(i + 1);
@@ -1236,11 +1286,11 @@ impl PitApp {
                                         let name = g.masks.remove(i).name;
                                         this.shape_edit = None;
                                         this.clamp_selection();
-                                        this.toast(format!("„{name}“ gelöscht"), false);
+                                        this.toast(tr(format!("\"{name}\" deleted"), format!("„{name}“ gelöscht")), false);
                                     }
                                 }
                             } else {
-                                this.toast("Zum Löschen nochmal klicken", false);
+                                this.toast(tr("Click again to delete", "Zum Löschen nochmal klicken"), false);
                             }
                             cx.notify();
                         })),
@@ -1257,11 +1307,11 @@ impl PitApp {
                     .items_center()
                     .justify_between()
                     .pr_3()
-                    .child(card_header(format!("Masken · {}", g.masks.len()), ic::LAYERS))
-                    .child(div().pt_2().child(button("add-mask", Some(ic::PLUS), "Neu", Btn::Secondary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                    .child(card_header(format!("{} · {}", tr("Masks", "Masken"), g.masks.len()), ic::LAYERS))
+                    .child(div().pt_2().child(button("add-mask", Some(ic::PLUS), tr("New", "Neu"), Btn::Secondary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                         if let Some(g) = this.cfg.games.get_mut(this.game) {
                             let n = g.masks.len() + 1;
-                            let mut m = Mask { name: format!("Maske {n}"), ..Mask::default() };
+                            let mut m = Mask { name: format!("{} {n}", tr("Mask", "Maske")), ..Mask::default() };
                             if let Some(last) = g.masks.last() {
                                 m.position = last.position;
                                 m.position[0] += 0.1;
@@ -1283,7 +1333,7 @@ impl PitApp {
                     .pb_2()
                     .children(rows)
                     .when(g.masks.is_empty(), |d| {
-                        d.child(div().px_2().py_4().text_sm().text_color(c(SUBTLE)).child("Keine Maske. „Neu“ legt eine an – oder im Headset Strg+Umschalt+N."))
+                        d.child(div().px_2().py_4().text_sm().text_color(c(SUBTLE)).child(tr("No mask. \"New\" creates one – or Ctrl+Shift+N in the headset.", "Keine Maske. „Neu“ legt eine an – oder im Headset Strg+Umschalt+N.")))
                     }),
             )
     }
@@ -1313,7 +1363,7 @@ impl PitApp {
                 .bg(if on { ca(ACCENT, 0.12) } else { c(FIELD) })
                 .hover(|st| st.border_color(c(BORDER_HI)))
                 .child(icon(shape_icon(s), if on { 0xf0abfc } else { MUTED }))
-                .child(div().text_size(px(10.5)).text_color(c(if on { TEXT } else { MUTED })).child(s.short_label()))
+                .child(div().text_size(px(10.5)).text_color(c(if on { TEXT } else { MUTED })).child(s.short_label(self.lang())))
                 .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
                     if let Some(m) = this.current_mask() {
                         if m.shape != s {
@@ -1357,8 +1407,8 @@ impl PitApp {
                             .flex()
                             .flex_col()
                             .gap_1()
-                            .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(format!("Freiform · {npoints} Punkte")))
-                            .child(Switch::new("smooth").checked(smooth).label("Kanten glätten").on_click(cx.listener(|this, v: &bool, _, cx| {
+                            .child(div().text_sm().font_weight(FontWeight::MEDIUM).child(tr(format!("Freeform · {npoints} points"), format!("Freiform · {npoints} Punkte"))))
+                            .child(Switch::new("smooth").checked(smooth).label(tr("Smooth edges", "Kanten glätten")).on_click(cx.listener(|this, v: &bool, _, cx| {
                                 if let Some(m) = this.current_mask() {
                                     m.smooth = *v;
                                     let pts = m.local_points();
@@ -1376,7 +1426,7 @@ impl PitApp {
                                 cx.notify();
                             }))),
                     )
-                    .child(button("edit-shape", Some(ic::PEN), if self.shape_edit.is_some() { "Bearbeitung läuft" } else { "Form zeichnen" }, Btn::Primary).on_click(
+                    .child(button("edit-shape", Some(ic::PEN), if self.shape_edit.is_some() { tr("Editing", "Bearbeitung läuft") } else { tr("Draw shape", "Form zeichnen") }, Btn::Primary).on_click(
                         cx.listener(|this, _: &ClickEvent, _, cx| {
                             if this.shape_edit.is_none() {
                                 this.open_shape_editor();
@@ -1397,9 +1447,9 @@ impl PitApp {
             size_fields.push(self.scrub(Field::Param, false, cx).into_any_element());
         }
         body = body
-            .child(Self::field_group("Größe", size_fields))
+            .child(Self::field_group(tr("Size", "Größe"), size_fields))
             .child(Self::field_group("Position", [Field::PosX, Field::PosY, Field::PosZ].map(|f| self.scrub(f, false, cx).into_any_element())))
-            .child(Self::field_group("Drehung", [Field::Yaw, Field::Pitch, Field::Roll].map(|f| self.scrub(f, false, cx).into_any_element())))
+            .child(Self::field_group(tr("Rotation", "Drehung"), [Field::Yaw, Field::Pitch, Field::Roll].map(|f| self.scrub(f, false, cx).into_any_element())))
             .child(
                 div()
                     .flex()
@@ -1410,13 +1460,15 @@ impl PitApp {
                     .text_xs()
                     .text_color(c(MUTED))
                     .child(icon_sm(ic::INFO, SUBTLE).flex_none())
-                    .child(div().flex_1().min_w(px(0.0)).child(
+                    .child(div().flex_1().min_w(px(0.0)).child(tr(
+                        "Drag values, turn the mouse wheel or click −/+, hold Shift for finer steps. Position in meters in the play area: \
+                         x right, y up, z backwards. Masks are placed most precisely in the headset with Ctrl+Shift+E.",
                         "Werte ziehen, Mausrad drehen oder −/+ klicken, mit Umschalt feiner. Position in Metern im Spielbereich: x rechts, y oben, z nach hinten. \
                          Am genauesten platzierst du Masken im Headset mit Strg+Umschalt+E.",
-                    )),
+                    ))),
             );
 
-        card().child(card_header("Eigenschaften", ic::SETTINGS)).child(body).into_any_element()
+        card().child(card_header(tr("Properties", "Eigenschaften"), ic::SETTINGS)).child(body).into_any_element()
     }
 
     fn page_frame(title: &'static str, subtitle: &'static str, content: impl IntoElement) -> AnyElement {
@@ -1479,13 +1531,13 @@ impl PitApp {
                             .items_center()
                             .gap_2()
                             .text_sm()
-                            .child("Alle Kürzel zusammen mit")
-                            .child(kbd("Strg"))
+                            .child(tr("Press all shortcuts together with", "Alle Kürzel zusammen mit"))
+                            .child(kbd(tr("Ctrl", "Strg")))
                             .child("+")
-                            .child(kbd("Umschalt"))
-                            .child("drücken – auch während das Spiel läuft."),
+                            .child(kbd(tr("Shift", "Umschalt")))
+                            .child(tr("– also while the game is running.", "drücken – auch während das Spiel läuft.")),
                     )
-                    .child(Switch::new("hotkeys").checked(self.cfg.hotkeys.enabled).label("Aktiv").on_click(cx.listener(|this, v: &bool, _, cx| {
+                    .child(Switch::new("hotkeys").checked(self.cfg.hotkeys.enabled).label(tr("Active", "Aktiv")).on_click(cx.listener(|this, v: &bool, _, cx| {
                         this.cfg.hotkeys.enabled = *v;
                         cx.notify();
                     }))),
@@ -1501,29 +1553,29 @@ impl PitApp {
                             .flex_1()
                             .gap_4()
                             .child(group(
-                                "Allgemein",
+                                tr("General", "Allgemein"),
                                 ic::KEYBOARD,
-                                vec![row(&["E"], "Bearbeiten an/aus"), row(&["P"], "Masken ein-/ausblenden"), row(&["H"], "Hilfe im Headset")],
+                                vec![row(&["E"], tr("Edit mode on/off", "Bearbeiten an/aus")), row(&["P"], tr("Show/hide masks", "Masken ein-/ausblenden")), row(&["H"], tr("Help in the headset", "Hilfe im Headset"))],
                             ))
                             .child(group(
-                                "Masken wählen",
+                                tr("Select masks", "Masken wählen"),
                                 ic::LAYERS,
                                 vec![
-                                    row(&["Tab"], "Nächste Maske"),
-                                    row(&["N"], "Neue Maske vor dir"),
-                                    row(&["Leertaste"], "Maske vor den Kopf holen"),
-                                    row(&["X"], "Maske an/aus"),
-                                    row(&["Entf", "Entf"], "Maske löschen"),
+                                    row(&["Tab"], tr("Next mask", "Nächste Maske")),
+                                    row(&["N"], tr("New mask in front of you", "Neue Maske vor dir")),
+                                    row(&[tr("Space", "Leertaste")], tr("Bring mask in front of you", "Maske vor den Kopf holen")),
+                                    row(&["X"], tr("Mask on/off", "Maske an/aus")),
+                                    row(&[tr("Del", "Entf"), tr("Del", "Entf")], tr("Delete mask", "Maske löschen")),
                                 ],
                             ))
                             .child(group(
-                                "Freiform zeichnen",
+                                tr("Draw freeform", "Freiform zeichnen"),
                                 ic::PEN,
                                 vec![
-                                    row(&["D"], "Zeichnen starten / fertig"),
-                                    row(&["Enter"], "Punkt am Fadenkreuz setzen"),
-                                    row(&["Rück"], "Letzten Punkt löschen"),
-                                    row(&["R"], "Kanten glätten an/aus"),
+                                    row(&["D"], tr("Start / finish drawing", "Zeichnen starten / fertig")),
+                                    row(&["Enter"], tr("Set point at the crosshair", "Punkt am Fadenkreuz setzen")),
+                                    row(&[tr("Backspace", "Rück")], tr("Remove last point", "Letzten Punkt löschen")),
+                                    row(&["R"], tr("Smooth edges on/off", "Kanten glätten an/aus")),
                                 ],
                             )),
                     )
@@ -1534,28 +1586,28 @@ impl PitApp {
                             .flex_1()
                             .gap_4()
                             .child(group(
-                                "Bewegen",
+                                tr("Move", "Bewegen"),
                                 ic::MOVE,
                                 vec![
-                                    row(&["←", "→", "↑", "↓"], "Verschieben"),
-                                    row(&["Bild↑", "Bild↓"], "Weiter weg / näher"),
-                                    row(&["Alt", "Pfeile"], "Drehen"),
-                                    row(&["Alt", "Bild↑/↓"], "Rollen"),
+                                    row(&["←", "→", "↑", "↓"], tr("Move", "Verschieben")),
+                                    row(&[tr("PgUp", "Bild↑"), tr("PgDn", "Bild↓")], tr("Farther / closer", "Weiter weg / näher")),
+                                    row(&["Alt", tr("Arrows", "Pfeile")], tr("Rotate", "Drehen")),
+                                    row(&["Alt", tr("PgUp/PgDn", "Bild↑/↓")], tr("Roll", "Rollen")),
                                 ],
                             ))
                             .child(group(
-                                "Größe & Form",
+                                tr("Size & shape", "Größe & Form"),
                                 ic::FIT,
                                 vec![
-                                    row(&["+", "−"], "Größer / kleiner"),
-                                    row(&["J", "L"], "Schmaler / breiter"),
-                                    row(&["K", "I"], "Niedriger / höher"),
-                                    row(&["F"], "Form wechseln"),
-                                    row(&["T", "G"], "Ringbreite / Ecken"),
+                                    row(&["+", "−"], tr("Larger / smaller", "Größer / kleiner")),
+                                    row(&["J", "L"], tr("Narrower / wider", "Schmaler / breiter")),
+                                    row(&["K", "I"], tr("Lower / taller", "Niedriger / höher")),
+                                    row(&["F"], tr("Change shape", "Form wechseln")),
+                                    row(&["T", "G"], tr("Ring width / corners", "Ringbreite / Ecken")),
                                 ],
                             ))
                             .child(
-                                card().child(card_header("Schrittweiten", ic::SETTINGS)).child(
+                                card().child(card_header(tr("Step sizes", "Schrittweiten"), ic::SETTINGS)).child(
                                     div()
                                         .flex()
                                         .flex_col()
@@ -1568,13 +1620,13 @@ impl PitApp {
                             ),
                     ),
             );
-        Self::page_frame("Tastenkürzel", "Masken im Headset einstellen, ohne das Spiel zu verlassen.", content)
+        Self::page_frame(tr("Hotkeys", "Tastenkürzel"), tr("Adjust masks in the headset without leaving the game.", "Masken im Headset einstellen, ohne das Spiel zu verlassen."), content)
     }
 
     fn settings_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let k = self.cfg.key_color;
         let key_hex = ((k[0] as u32) << 16) | ((k[1] as u32) << 8) | k[2] as u32;
-        let presets = [("Magenta", [255u8, 0, 255]), ("Grün", [0, 255, 0]), ("Blau", [0, 0, 255])].map(|(name, col)| {
+        let presets = [("Magenta", [255u8, 0, 255]), (tr("Green", "Grün"), [0, 255, 0]), (tr("Blue", "Blau"), [0, 0, 255])].map(|(name, col)| {
             let on = col == k;
             let hex = ((col[0] as u32) << 16) | ((col[1] as u32) << 8) | col[2] as u32;
             div()
@@ -1622,7 +1674,7 @@ impl PitApp {
             .flex_col()
             .gap_4()
             .child(
-                card().child(card_header("Key-Farbe", ic::PALETTE)).child(
+                card().child(card_header(tr("Key color", "Key-Farbe"), ic::PALETTE)).child(
                     div()
                         .flex()
                         .gap_6()
@@ -1646,7 +1698,7 @@ impl PitApp {
                                 .min_w(px(0.0))
                                 .gap_3()
                                 .child(div().text_sm().text_color(c(MUTED)).child(
-                                    "In dieser Farbe zeichnet PitWindow die Masken ins Spielbild. Virtual Desktop ersetzt genau diese Farbe durch das Kamerabild der Quest.",
+                                    tr("PitWindow draws the masks into the game image in this color. Virtual Desktop replaces exactly this color with the Quest camera image.", "In dieser Farbe zeichnet PitWindow die Masken ins Spielbild. Virtual Desktop ersetzt genau diese Farbe durch das Kamerabild der Quest."),
                                 ))
                                 .child(div().flex().gap_2().children(presets))
                                 .child(div().flex().gap_2().child(self.scrub(Field::KeyR, true, cx)).child(self.scrub(Field::KeyG, true, cx)).child(self.scrub(Field::KeyB, true, cx))),
@@ -1654,21 +1706,21 @@ impl PitApp {
                 ),
             )
             .child(
-                card().child(card_header("So stellst du Virtual Desktop ein", ic::BOOK)).child(
+                card().child(card_header(tr("How to set up Virtual Desktop", "So stellst du Virtual Desktop ein"), ic::BOOK)).child(
                     div()
                         .flex()
                         .flex_col()
                         .gap_3()
                         .px_4()
                         .pb_5()
-                        .child(step("1", "In der Quest Virtual Desktop öffnen: Einstellungen › Streaming › VR Passthrough.".into()))
-                        .child(step("2", format!("Chroma Key einschalten und die Farbe auf R {} · G {} · B {} stellen.", k[0], k[1], k[2])))
-                        .child(step("3", "Ähnlichkeit und Glättung klein halten, sonst färben sich ähnliche Farben im Spiel mit durch.".into()))
-                        .child(step("4", "Spiel per Virtual Desktop starten (WLAN oder USB-Kabel) – Meta Link kennt keinen Chroma Key.".into())),
+                        .child(step("1", tr("In the Quest, open Virtual Desktop: Settings › Streaming › VR Passthrough.", "In der Quest Virtual Desktop öffnen: Einstellungen › Streaming › VR Passthrough.").to_string()))
+                        .child(step("2", tr(format!("Turn on Chroma Key and set the color to R {} · G {} · B {}.", k[0], k[1], k[2]), format!("Chroma Key einschalten und die Farbe auf R {} · G {} · B {} stellen.", k[0], k[1], k[2]))))
+                        .child(step("3", tr("Keep similarity and smoothness low, otherwise similar colors in the game turn see-through too.", "Ähnlichkeit und Glättung klein halten, sonst färben sich ähnliche Farben im Spiel mit durch.").into()))
+                        .child(step("4", tr("Start the game through Virtual Desktop (Wi-Fi or USB cable) – Meta Link has no chroma key.", "Spiel per Virtual Desktop starten (WLAN oder USB-Kabel) – Meta Link kennt keinen Chroma Key.").into())),
                 ),
             )
             .child(
-                card().child(card_header("Technik", ic::SETTINGS)).child(
+                card().child(card_header(tr("Technical", "Technik"), ic::SETTINGS)).child(
                     div()
                         .flex()
                         .items_center()
@@ -1676,10 +1728,64 @@ impl PitApp {
                         .px_4()
                         .pb_4()
                         .child(div().w(px(260.0)).flex().child(self.scrub(Field::Ppm, true, cx)))
-                        .child(div().text_sm().text_color(c(MUTED)).child("Auflösung der Masken. Mehr Pixel = glattere Kanten, etwas mehr Speicher. 800 passt fast immer.")),
+                        .child(div().text_sm().text_color(c(MUTED)).child(tr("Mask resolution. More pixels = smoother edges, a little more memory. 800 fits almost always.", "Auflösung der Masken. Mehr Pixel = glattere Kanten, etwas mehr Speicher. 800 passt fast immer."))),
                 ),
-            );
-        Self::page_frame("Key-Farbe & Technik", "Die Farbe muss in PitWindow und Virtual Desktop exakt gleich sein.", content)
+            )
+            .child(self.language_card(cx));
+        Self::page_frame(tr("Key color & settings", "Key-Farbe & Technik"), tr("The color must be exactly the same in PitWindow and Virtual Desktop.", "Die Farbe muss in PitWindow und Virtual Desktop exakt gleich sein."), content)
+    }
+
+    fn language_card(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let cur = self.cfg.language;
+        let system = pitwindow_core::lang::system().t("English", "Deutsch");
+        let options = [
+            (Language::Auto, format!("{} ({system})", tr("Like Windows", "Wie Windows"))),
+            (Language::En, "English".to_string()),
+            (Language::De, "Deutsch".to_string()),
+        ];
+        card().child(card_header(tr("Language", "Sprache"), ic::INFO)).child(
+            div()
+                .flex()
+                .items_center()
+                .gap_4()
+                .px_4()
+                .pb_4()
+                .child(
+                    div().flex().p_0p5().rounded_lg().bg(c(FIELD)).border_1().border_color(c(BORDER)).children(options.into_iter().enumerate().map(
+                        |(i, (setting, label))| {
+                            let on = cur == setting;
+                            div()
+                                .id(("lang", i))
+                                .px_3()
+                                .h_8()
+                                .flex()
+                                .items_center()
+                                .rounded_md()
+                                .text_sm()
+                                .cursor_pointer()
+                                .text_color(c(if on { TEXT } else { MUTED }))
+                                .when(on, |d| d.bg(c(BORDER_HI)))
+                                .child(label)
+                                .on_click(cx.listener(move |this, _: &ClickEvent, _, cx| {
+                                    this.cfg.language = setting;
+                                    cx.notify();
+                                }))
+                        },
+                    )),
+                )
+                .child(div().text_sm().text_color(c(MUTED)).child(tr(
+                    "Applies to this program and to the texts in the headset (from the next frame on).",
+                    "Gilt für dieses Programm und die Texte im Headset (ab dem nächsten Bild).",
+                ))),
+        )
+    }
+
+    fn guide_page(&self) -> AnyElement {
+        Self::page_frame(
+            tr("Guide", "Anleitung"),
+            tr("Everything you need to get your wheel into VR.", "Alles, was du brauchst, um dein Lenkrad in VR zu sehen."),
+            guide::content(self.lang(), self.cfg.key_color),
+        )
     }
 
     fn system_page(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -1705,7 +1811,7 @@ impl PitApp {
                 .border_color(c(BORDER))
                 .child(div().size_2().rounded_full().bg(c(if l.enabled { GREEN } else { SUBTLE })))
                 .child(div().flex_1().text_sm().truncate().child(name))
-                .child(div().text_xs().text_color(c(SUBTLE)).child(if l.machine_wide { "alle Benutzer" } else { "dein Benutzer" }))
+                .child(div().text_xs().text_color(c(SUBTLE)).child(if l.machine_wide { tr("all users", "alle Benutzer") } else { tr("your user", "dein Benutzer") }))
         });
         let content = div()
             .flex()
@@ -1725,19 +1831,19 @@ impl PitApp {
                                 .flex()
                                 .flex_col()
                                 .gap_2()
-                                .child(check(s.registered, "Für deinen Benutzer eingetragen"))
-                                .child(check(s.dll_present, "Layer-DLL vorhanden"))
-                                .child(check(s.manifest_present, "Manifest vorhanden")),
+                                .child(check(s.registered, tr("Registered for your user", "Für deinen Benutzer eingetragen")))
+                                .child(check(s.dll_present, tr("Layer DLL present", "Layer-DLL vorhanden")))
+                                .child(check(s.manifest_present, tr("Manifest present", "Manifest vorhanden"))),
                         )
                         .child(
                             div()
                                 .flex()
                                 .gap_2()
                                 .child(
-                                    button("install", Some(ic::REFRESH), if s.ok() { "Neu installieren" } else { "Installieren" }, Btn::Primary).on_click(cx.listener(
+                                    button("install", Some(ic::REFRESH), if s.ok() { tr("Reinstall", "Neu installieren") } else { tr("Install", "Installieren") }, Btn::Primary).on_click(cx.listener(
                                         |this, _: &ClickEvent, _, cx| {
                                             match pitwindow::install() {
-                                                Ok(_) => this.toast("PitWindow ist installiert und eingetragen", false),
+                                                Ok(_) => this.toast(tr("PitWindow is installed and registered", "PitWindow ist installiert und eingetragen"), false),
                                                 Err(e) => this.toast(e, true),
                                             }
                                             this.status = pitwindow::status();
@@ -1745,15 +1851,15 @@ impl PitApp {
                                         },
                                     )),
                                 )
-                                .child(button("uninstall", Some(ic::POWER), "Austragen", Btn::Danger).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                                .child(button("uninstall", Some(ic::POWER), tr("Unregister", "Austragen"), Btn::Danger).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
                                     if this.confirmed("uninstall") {
                                         match pitwindow::uninstall() {
-                                            Ok(_) => this.toast("Layer ausgetragen – Spiele laden PitWindow nicht mehr", false),
+                                            Ok(_) => this.toast(tr("Layer unregistered – games no longer load PitWindow", "Layer ausgetragen – Spiele laden PitWindow nicht mehr"), false),
                                             Err(e) => this.toast(e, true),
                                         }
                                         this.status = pitwindow::status();
                                     } else {
-                                        this.toast("Zum Austragen nochmal klicken", false);
+                                        this.toast(tr("Click again to unregister", "Zum Austragen nochmal klicken"), false);
                                     }
                                     cx.notify();
                                 }))),
@@ -1762,36 +1868,31 @@ impl PitApp {
             )
             .child(
                 card()
-                    .child(card_header("Aktive OpenXR-Runtime", ic::MONITOR))
-                    .child(div().px_4().pb_4().text_sm().text_color(c(MUTED)).child(s.active_runtime.clone().unwrap_or_else(|| "nicht gefunden".into()))),
+                    .child(card_header(tr("Active OpenXR runtime", "Aktive OpenXR-Runtime"), ic::MONITOR))
+                    .child(div().px_4().pb_4().text_sm().text_color(c(MUTED)).child(s.active_runtime.clone().unwrap_or_else(|| tr("not found", "nicht gefunden").into()))),
             )
-            .child(card().child(card_header("Implizite Layer (laufen in jedem VR-Spiel mit)", ic::LAYERS)).child(div().flex().flex_col().pb_1().children(layers)))
+            .child(card().child(card_header(tr("Implicit layers (run in every VR game)", "Implizite Layer (laufen in jedem VR-Spiel mit)"), ic::LAYERS)).child(div().flex().flex_col().pb_1().children(layers)))
             .child(
-                card().child(card_header("Dateien", ic::FOLDER)).child(
+                card().child(card_header(tr("Files", "Dateien"), ic::FOLDER)).child(
                     div()
                         .flex()
                         .gap_2()
                         .px_4()
                         .pb_4()
-                        .child(button("open-config", Some(ic::FILE), "Einstellungsdatei zeigen", Btn::Secondary).on_click(cx.listener(|_, _: &ClickEvent, _, _| {
+                        .child(button("open-config", Some(ic::FILE), tr("Show settings file", "Einstellungsdatei zeigen"), Btn::Secondary).on_click(cx.listener(|_, _: &ClickEvent, _, _| {
                             open_in_explorer(&paths::config_path(), true)
                         })))
-                        .child(button("open-logs", Some(ic::FOLDER), "Protokolle öffnen", Btn::Secondary).on_click(cx.listener(|_, _: &ClickEvent, _, _| {
+                        .child(button("open-logs", Some(ic::FOLDER), tr("Open logs", "Protokolle öffnen"), Btn::Secondary).on_click(cx.listener(|_, _: &ClickEvent, _, _| {
                             let _ = std::fs::create_dir_all(paths::log_dir());
                             open_in_explorer(&paths::log_dir(), false)
                         })))
-                        .child(button("open-guide", Some(ic::BOOK), "Anleitung", Btn::Secondary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
-                            let guide = paths::config_path().with_file_name("ANLEITUNG.md");
-                            if guide.is_file() {
-                                open_in_explorer(&guide, true);
-                            } else {
-                                this.toast("ANLEITUNG.md liegt nicht im PitWindow-Ordner", true);
-                                cx.notify();
-                            }
+                        .child(button("open-guide", Some(ic::BOOK), tr("Guide", "Anleitung"), Btn::Secondary).on_click(cx.listener(|this, _: &ClickEvent, _, cx| {
+                            this.page = Page::Guide;
+                            cx.notify();
                         }))),
                 ),
             );
-        Self::page_frame("System", "Installation, Runtime und Protokolle.", content)
+        Self::page_frame("System", tr("Installation, runtime and logs.", "Installation, Runtime und Protokolle."), content)
     }
 
     fn toasts(&self) -> impl IntoElement {
@@ -1817,8 +1918,10 @@ impl PitApp {
 
 impl Render for PitApp {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        pitwindow_core::lang::set_current(self.lang());
         let main = match self.page {
             Page::Game => self.game_page(window, cx),
+            Page::Guide => self.guide_page(),
             Page::Hotkeys => self.hotkeys_page(cx),
             Page::Settings => self.settings_page(cx),
             Page::System => self.system_page(cx),

@@ -2,6 +2,7 @@
 //! Werte werden durch Ziehen, Mausrad oder die Knoepfe -/+ geaendert.
 
 use pitwindow_core::config::{Config, Shape, wrap_degrees};
+use pitwindow_core::lang::tr;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Field {
@@ -36,7 +37,7 @@ pub struct Meta {
     pub wraps: bool,
 }
 
-const fn meta(label: &'static str, unit: &'static str, factor: f32, step: f32, min: f32, max: f32, decimals: usize) -> Meta {
+fn meta(label: &'static str, unit: &'static str, factor: f32, step: f32, min: f32, max: f32, decimals: usize) -> Meta {
     Meta { label, unit, factor, step, min, max, decimals, wraps: false }
 }
 
@@ -47,14 +48,14 @@ impl Field {
 
     pub fn meta(self, cfg: &Config, game: usize, mask: usize) -> Meta {
         match self {
-            Field::Width => meta("Breite", "cm", 100.0, 0.5, 2.0, 400.0, 1),
-            Field::Height => meta("Höhe", "cm", 100.0, 0.5, 2.0, 400.0, 1),
+            Field::Width => meta(tr("Width", "Breite"), "cm", 100.0, 0.5, 2.0, 400.0, 1),
+            Field::Height => meta(tr("Height", "Höhe"), "cm", 100.0, 0.5, 2.0, 400.0, 1),
             Field::Param => {
                 let shape = cfg.games.get(game).and_then(|g| g.masks.get(mask)).map(|m| m.shape);
                 if shape == Some(Shape::Ring) {
-                    meta("Ringbreite", "%", 100.0, 1.0, 2.0, 100.0, 0)
+                    meta(tr("Ring width", "Ringbreite"), "%", 100.0, 1.0, 2.0, 100.0, 0)
                 } else {
-                    meta("Ecken", "%", 100.0, 1.0, 0.0, 100.0, 0)
+                    meta(tr("Corners", "Ecken"), "%", 100.0, 1.0, 0.0, 100.0, 0)
                 }
             }
             Field::PosX => meta("X", "cm", 100.0, 0.5, -2000.0, 2000.0, 1),
@@ -64,9 +65,9 @@ impl Field {
                 wraps: true,
                 ..meta(
                     match self {
-                        Field::Yaw => "Gieren",
-                        Field::Pitch => "Neigen",
-                        _ => "Rollen",
+                        Field::Yaw => tr("Yaw", "Gieren"),
+                        Field::Pitch => tr("Pitch", "Neigen"),
+                        _ => tr("Roll", "Rollen"),
                     },
                     "°",
                     1.0,
@@ -79,11 +80,11 @@ impl Field {
             Field::KeyR => meta("R", "", 1.0, 1.0, 0.0, 255.0, 0),
             Field::KeyG => meta("G", "", 1.0, 1.0, 0.0, 255.0, 0),
             Field::KeyB => meta("B", "", 1.0, 1.0, 0.0, 255.0, 0),
-            Field::Ppm => meta("Auflösung", "px/m", 1.0, 10.0, 100.0, 2000.0, 0),
-            Field::MoveStep => meta("Verschieben", "cm", 1.0, 0.05, 0.05, 20.0, 2),
-            Field::RotStep => meta("Drehen", "°", 1.0, 0.05, 0.05, 45.0, 2),
-            Field::SizeStep => meta("Größe", "cm", 1.0, 0.05, 0.05, 20.0, 2),
-            Field::PlaceDist => meta("Abstand", "cm", 1.0, 1.0, 10.0, 300.0, 0),
+            Field::Ppm => meta(tr("Resolution", "Auflösung"), "px/m", 1.0, 10.0, 100.0, 2000.0, 0),
+            Field::MoveStep => meta(tr("Move", "Verschieben"), "cm", 1.0, 0.05, 0.05, 20.0, 2),
+            Field::RotStep => meta(tr("Rotate", "Drehen"), "°", 1.0, 0.05, 0.05, 45.0, 2),
+            Field::SizeStep => meta(tr("Size", "Größe"), "cm", 1.0, 0.05, 0.05, 20.0, 2),
+            Field::PlaceDist => meta(tr("Distance", "Abstand"), "cm", 1.0, 1.0, 10.0, 300.0, 0),
         }
     }
 
@@ -164,7 +165,7 @@ impl Field {
         let mt = self.meta(cfg, game, mask);
         match self.display(cfg, game, mask) {
             Some(v) => {
-                let num = format!("{:.*}", mt.decimals, v).replace('.', ",");
+                let num = pitwindow_core::lang::current().num(v, mt.decimals);
                 if mt.unit.is_empty() || mt.unit == "°" { format!("{num}{}", mt.unit) } else { format!("{num} {}", mt.unit) }
             }
             None => "–".into(),
@@ -188,6 +189,7 @@ mod tests {
         assert!((cfg.games[0].masks[0].rotation[0] + 170.0).abs() < 1e-4);
         Field::KeyG.set_display(&mut cfg, 0, 0, 300.0);
         assert_eq!(cfg.key_color[1], 255);
+        pitwindow_core::lang::set_current(pitwindow_core::lang::Lang::De);
         assert_eq!(Field::Width.format(&cfg, 0, 0), "400,0 cm");
         assert_eq!(Field::PosX.format(&cfg, 9, 0), "–");
     }

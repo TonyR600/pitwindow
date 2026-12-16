@@ -4,6 +4,7 @@
 use std::time::{Duration, Instant};
 
 use pitwindow_core::config::{Config, GameProfile, MAX_POINTS, Mask, Shape, wrap_degrees};
+use pitwindow_core::lang::Lang;
 use pitwindow_core::math::{Quat, Vec3, gaze_on_plane, mask_axes, place_in_front};
 use pitwindow_core::text::Line;
 
@@ -216,15 +217,17 @@ pub fn gaze(st: &EditState, cfg: &Config, profile: Option<usize>, head: Option<&
 }
 
 fn finish_draw(st: &mut EditState, cfg: &mut Config, profile: Option<usize>, now: Instant) -> bool {
+    let l = cfg.lang();
     let Some(d) = st.draw.take() else { return false };
     let Some(m) = profile.and_then(|pi| cfg.games.get_mut(pi)).and_then(|g| g.masks.get_mut(st.selected)) else {
         return false;
     };
     if m.set_polygon_local(&d.points, true) {
-        st.toast(format!("Freiform übernommen ({} Punkte)", d.points.len()), now, 3);
+        let n = d.points.len();
+        st.toast(l.t(format!("Freeform applied ({n} points)"), format!("Freiform übernommen ({n} Punkte)")), now, 3);
         true
     } else {
-        st.toast("Zeichnen abgebrochen – es braucht mindestens 3 Punkte", now, 3);
+        st.toast(l.t("Drawing cancelled – at least 3 points are needed", "Zeichnen abgebrochen – es braucht mindestens 3 Punkte"), now, 3);
         false
     }
 }
@@ -255,6 +258,7 @@ pub fn apply(
     head: Option<&Head>,
     now: Instant,
 ) -> bool {
+    let l = cfg.lang();
     match action {
         Action::ToggleEdit => {
             let changed = if st.draw.is_some() { finish_draw(st, cfg, *profile, now) } else { false };
@@ -264,13 +268,19 @@ pub fn apply(
             if st.editing {
                 st.visible = true;
             } else if !changed {
-                st.toast("Bearbeiten beendet – gespeichert", now, 2);
+                st.toast(l.t("Editing finished – saved", "Bearbeiten beendet – gespeichert"), now, 2);
             }
             return changed;
         }
         Action::ToggleVisible => {
             st.visible = !st.visible;
-            st.toast(if st.visible { "Passthrough-Masken an" } else { "Passthrough-Masken aus" }, now, 2);
+            let text = match (st.visible, l) {
+                (true, Lang::En) => "Passthrough masks on",
+                (false, Lang::En) => "Passthrough masks off",
+                (true, Lang::De) => "Passthrough-Masken an",
+                (false, Lang::De) => "Passthrough-Masken aus",
+            };
+            st.toast(text, now, 2);
             return false;
         }
         Action::ToggleHelp => {
@@ -291,11 +301,13 @@ pub fn apply(
                 let hit = gaze(st, cfg, *profile, head);
                 let d = st.draw.as_mut().unwrap();
                 match hit {
-                    None => st.toast("Fadenkreuz trifft die Zeichenfläche nicht", now, 2),
+                    None => st.toast(l.t("Crosshair does not hit the drawing area", "Fadenkreuz trifft die Zeichenfläche nicht"), now, 2),
                     Some((p, _)) if p[0].abs() > d.canvas[0] * 0.5 || p[1].abs() > d.canvas[1] * 0.5 => {
-                        st.toast("Fadenkreuz liegt außerhalb der Zeichenfläche", now, 2)
+                        st.toast(l.t("Crosshair is outside the drawing area", "Fadenkreuz liegt außerhalb der Zeichenfläche"), now, 2)
                     }
-                    Some(_) if d.points.len() >= MAX_POINTS => st.toast(format!("Höchstens {MAX_POINTS} Punkte"), now, 2),
+                    Some(_) if d.points.len() >= MAX_POINTS => {
+                        st.toast(l.t(format!("At most {MAX_POINTS} points"), format!("Höchstens {MAX_POINTS} Punkte")), now, 2)
+                    }
                     Some((p, _)) => d.points.push(p),
                 }
                 return false;
@@ -305,13 +317,13 @@ pub fn apply(
                 return false;
             }
             Action::Next | Action::New | Action::Delete | Action::CycleShape | Action::Param(_) | Action::Size(..) => {
-                st.toast("Erst mit Strg+Umschalt+D das Zeichnen beenden", now, 2);
+                st.toast(l.t("Finish drawing first with Ctrl+Shift+D", "Erst mit Strg+Umschalt+D das Zeichnen beenden"), now, 2);
                 return false;
             }
             _ => {}
         }
     } else if matches!(action, Action::AddPoint | Action::RemovePoint) {
-        st.toast("Punkte setzen geht im Zeichenmodus (Strg+Umschalt+D)", now, 2);
+        st.toast(l.t("Points can be set in drawing mode (Ctrl+Shift+D)", "Punkte setzen geht im Zeichenmodus (Strg+Umschalt+D)"), now, 2);
         return false;
     }
 
@@ -331,7 +343,8 @@ pub fn apply(
             }
         };
         let masks = &mut cfg.games[pi].masks;
-        let mut m = Mask { name: format!("Maske {}", masks.len() + 1), ..Mask::default() };
+        let name = format!("{} {}", l.t("Mask", "Maske"), masks.len() + 1);
+        let mut m = Mask { name: name.clone(), ..Mask::default() };
         if let Some(h) = head {
             let (p, r) = place_in_front(h.pos, h.rot, cfg.hotkeys.place_distance_cm / 100.0);
             m.position = p;
@@ -339,12 +352,12 @@ pub fn apply(
         }
         masks.push(m);
         st.selected = masks.len() - 1;
-        st.toast(format!("Neue Maske „Maske {}“", masks.len()), now, 2);
+        st.toast(l.t(format!("New mask \"{name}\""), format!("Neue Maske „{name}“")), now, 2);
         return true;
     }
 
     let Some(pi) = *profile else {
-        st.toast("Noch kein Profil – Strg+Umschalt+N legt eine Maske an", now, 3);
+        st.toast(l.t("No profile yet – Ctrl+Shift+N creates a mask", "Noch kein Profil – Strg+Umschalt+N legt eine Maske an"), now, 3);
         return false;
     };
     let step_m = cfg.hotkeys.move_step_cm / 100.0;
@@ -353,7 +366,7 @@ pub fn apply(
     let place_m = cfg.hotkeys.place_distance_cm / 100.0;
     let masks = &mut cfg.games[pi].masks;
     if masks.is_empty() {
-        st.toast("Keine Maske – Strg+Umschalt+N legt eine an", now, 3);
+        st.toast(l.t("No mask – Ctrl+Shift+N creates one", "Keine Maske – Strg+Umschalt+N legt eine an"), now, 3);
         return false;
     }
     st.selected = st.selected.min(masks.len() - 1);
@@ -369,11 +382,11 @@ pub fn apply(
             let name = masks.remove(sel).name;
             st.selected = sel.saturating_sub(if sel >= masks.len() { 1 } else { 0 });
             st.delete_armed = None;
-            st.toast(format!("„{name}“ gelöscht"), now, 2);
+            st.toast(l.t(format!("\"{name}\" deleted"), format!("„{name}“ gelöscht")), now, 2);
             return true;
         }
         st.delete_armed = Some(now);
-        st.toast("Zum Löschen nochmal Strg+Umschalt+Entf drücken", now, 3);
+        st.toast(l.t("Press Ctrl+Shift+Del again to delete", "Zum Löschen nochmal Strg+Umschalt+Entf drücken"), now, 3);
         return false;
     }
 
@@ -381,13 +394,17 @@ pub fn apply(
     if action == Action::Draw {
         let canvas = [(m.width * 1.4).clamp(1.0, 3.0), (m.height * 1.4).clamp(0.7, 3.0)];
         st.draw = Some(Draw { points: Vec::new(), canvas });
-        st.toast("Zeichnen: Fadenkreuz auf eine Ecke richten, Enter setzt den Punkt", now, 4);
+        st.toast(
+            l.t("Drawing: aim the crosshair at a corner, Enter sets the point", "Zeichnen: Fadenkreuz auf eine Ecke richten, Enter setzt den Punkt"),
+            now,
+            4,
+        );
         return false;
     }
     match action {
         Action::Snap => {
             let Some(h) = head else {
-                st.toast("Kopfposition gerade nicht verfügbar", now, 2);
+                st.toast(l.t("Head position not available right now", "Kopfposition gerade nicht verfügbar"), now, 2);
                 return false;
             };
             let (p, r) = place_in_front(h.pos, h.rot, place_m);
@@ -413,14 +430,15 @@ pub fn apply(
             Shape::Ring => m.ring_thickness += d * 0.02,
             Shape::RoundedRectangle => m.corner_radius += d * 0.05,
             _ => {
-                st.toast("T/G gilt nur für Ring und abgerundetes Rechteck", now, 2);
+                st.toast(l.t("T/G only applies to ring and rounded rectangle", "T/G gilt nur für Ring und abgerundetes Rechteck"), now, 2);
                 return false;
             }
         },
         Action::ToggleEnabled => m.enabled = !m.enabled,
         Action::ToggleSmooth => {
             m.smooth = !m.smooth;
-            st.toast(if m.smooth { "Kanten geglättet" } else { "Gerade Kanten" }, now, 2);
+            let text = if m.smooth { l.t("Smooth edges", "Kanten geglättet") } else { l.t("Straight edges", "Gerade Kanten") };
+            st.toast(text, now, 2);
             if m.shape == Shape::Polygon && st.draw.is_none() {
                 // Rahmen an die neue Kurve anpassen.
                 let pts = m.local_points();
@@ -433,69 +451,86 @@ pub fn apply(
     true
 }
 
-fn cm(v: f32) -> String {
-    format!("{:.1}", v * 100.0)
+fn cm(l: Lang, v: f32) -> String {
+    l.num(v * 100.0, 1)
 }
 
 /// Inhalt der Textanzeige, oder None wenn nichts angezeigt wird.
 pub fn hud_lines(st: &EditState, cfg: &Config, profile: Option<usize>, exe: &str, now: Instant) -> Option<Vec<Line>> {
+    let l = cfg.lang();
     let toast = st.message.as_ref().filter(|(_, until)| *until > now).map(|(t, _)| t.clone());
+    let all_keys = l.t("All keys with Ctrl+Shift:", "Alle Tasten mit Strg+Umschalt:");
     if let (true, Some(d)) = (st.editing, st.draw.as_ref()) {
         let smooth = profile
             .and_then(|i| cfg.games.get(i))
             .and_then(|g| g.masks.get(st.selected))
             .is_some_and(|m| m.smooth);
-        let mut l = vec![Line::title("PitWindow – Freiform zeichnen")];
-        l.push(Line::new(format!(
-            "{} Punkt(e) gesetzt · Kanten {}",
-            d.points.len(),
-            if smooth { "geglättet" } else { "gerade" }
-        )));
+        let mut v = vec![Line::title(l.t("PitWindow – Draw freeform", "PitWindow – Freiform zeichnen"))];
+        let n = d.points.len();
+        v.push(Line::new(match l {
+            Lang::En => format!("{n} point(s) set · edges {}", if smooth { "smooth" } else { "straight" }),
+            Lang::De => format!("{n} Punkt(e) gesetzt · Kanten {}", if smooth { "geglättet" } else { "gerade" }),
+        }));
         if let Some(t) = toast {
-            l.push(Line::warn(t));
+            v.push(Line::warn(t));
         }
-        l.push(Line::dim("Alle Tasten mit Strg+Umschalt:"));
-        l.push(Line::new("Fadenkreuz auf den Umriss richten, Enter setzt einen Punkt"));
-        l.push(Line::new("Rücktaste letzten Punkt löschen · R glätten an/aus"));
-        l.push(Line::new("Leertaste Fläche vor den Kopf · Bild↑/↓ Fläche weiter weg/näher"));
-        l.push(Line::new("D fertig (mindestens 3 Punkte)"));
-        return Some(l);
+        v.push(Line::dim(all_keys));
+        v.push(Line::new(l.t(
+            "Aim the crosshair at the outline, Enter sets a point",
+            "Fadenkreuz auf den Umriss richten, Enter setzt einen Punkt",
+        )));
+        v.push(Line::new(l.t("Backspace removes the last point · R smoothing on/off", "Rücktaste letzten Punkt löschen · R glätten an/aus")));
+        v.push(Line::new(l.t(
+            "Space area in front of you · PgUp/PgDn area farther/closer",
+            "Leertaste Fläche vor den Kopf · Bild↑/↓ Fläche weiter weg/näher",
+        )));
+        v.push(Line::new(l.t("D done (at least 3 points)", "D fertig (mindestens 3 Punkte)")));
+        return Some(v);
     }
     if st.editing {
-        let mut l = vec![Line::title("PitWindow – Masken bearbeiten")];
+        let mut v = vec![Line::title(l.t("PitWindow – Edit masks", "PitWindow – Masken bearbeiten"))];
         match profile.map(|i| &cfg.games[i]) {
             None => {
-                l.push(Line::new(format!("Kein Profil für {exe}.")));
-                l.push(Line::new("Strg+Umschalt+N legt eine Maske vor dir an."));
+                v.push(Line::new(l.t(format!("No profile for {exe}."), format!("Kein Profil für {exe}."))));
+                v.push(Line::new(l.t("Ctrl+Shift+N creates a mask in front of you.", "Strg+Umschalt+N legt eine Maske vor dir an.")));
             }
             Some(g) if g.masks.is_empty() => {
-                l.push(Line::dim(format!("Profil: {}", g.name)));
-                l.push(Line::new("Keine Maske. Strg+Umschalt+N legt eine vor dir an."));
+                v.push(Line::dim(format!("{}: {}", l.t("Profile", "Profil"), g.name)));
+                v.push(Line::new(l.t("No mask. Ctrl+Shift+N creates one in front of you.", "Keine Maske. Strg+Umschalt+N legt eine vor dir an.")));
             }
             Some(g) => {
                 let sel = st.selected.min(g.masks.len() - 1);
                 let m = &g.masks[sel];
-                l.push(Line::dim(format!("Profil: {}{}", g.name, if g.enabled { "" } else { "  (Profil ist aus)" })));
-                l.push(Line::new(format!(
-                    "Maske {}/{}: {}   [{}]{}",
+                let off = if g.enabled { "" } else { l.t("  (profile is off)", "  (Profil ist aus)") };
+                v.push(Line::dim(format!("{}: {}{off}", l.t("Profile", "Profil"), g.name)));
+                v.push(Line::new(format!(
+                    "{} {}/{}: {}   [{}]{}",
+                    l.t("Mask", "Maske"),
                     sel + 1,
                     g.masks.len(),
                     m.name,
-                    m.shape.label(),
-                    if m.enabled { "" } else { "  – AUS" }
+                    m.shape.label(l),
+                    if m.enabled { "" } else { l.t("  – OFF", "  – AUS") }
                 )));
                 let extra = match m.shape {
-                    Shape::Ring => format!("   Ringbreite {:.0} %", m.ring_thickness * 100.0),
-                    Shape::RoundedRectangle => format!("   Ecken {:.0} %", m.corner_radius * 100.0),
-                    Shape::Polygon => format!("   {} Punkte{}", m.points.len(), if m.smooth { ", geglättet" } else { "" }),
+                    Shape::Ring => format!("   {} {:.0} %", l.t("Ring width", "Ringbreite"), m.ring_thickness * 100.0),
+                    Shape::RoundedRectangle => format!("   {} {:.0} %", l.t("Corners", "Ecken"), m.corner_radius * 100.0),
+                    Shape::Polygon => format!(
+                        "   {} {}{}",
+                        m.points.len(),
+                        l.t("points", "Punkte"),
+                        if m.smooth { l.t(", smooth", ", geglättet") } else { "" }
+                    ),
                     _ => String::new(),
                 };
-                l.push(Line::new(format!("Größe {} × {} cm{extra}", cm(m.width), cm(m.height))));
-                l.push(Line::dim(format!(
-                    "Position {} / {} / {} cm   Drehung {:.0}° / {:.0}° / {:.0}°",
-                    cm(m.position[0]),
-                    cm(m.position[1]),
-                    cm(m.position[2]),
+                v.push(Line::new(format!("{} {} × {} cm{extra}", l.t("Size", "Größe"), cm(l, m.width), cm(l, m.height))));
+                v.push(Line::dim(format!(
+                    "{} {} / {} / {} cm   {} {:.0}° / {:.0}° / {:.0}°",
+                    l.t("Position", "Position"),
+                    cm(l, m.position[0]),
+                    cm(l, m.position[1]),
+                    cm(l, m.position[2]),
+                    l.t("Rotation", "Drehung"),
                     m.rotation[0],
                     m.rotation[1],
                     m.rotation[2]
@@ -503,38 +538,50 @@ pub fn hud_lines(st: &EditState, cfg: &Config, profile: Option<usize>, exe: &str
             }
         }
         if let Some(t) = toast {
-            l.push(Line::warn(t));
+            v.push(Line::warn(t));
         }
-        l.push(Line::dim("Alle Tasten mit Strg+Umschalt:"));
-        l.push(Line::new("Pfeile verschieben · Bild↑/↓ weiter weg/näher"));
-        l.push(Line::new("Alt+Pfeile drehen · Alt+Bild↑/↓ rollen"));
-        l.push(Line::new("+/− Größe · J/L Breite · I/K Höhe"));
-        l.push(Line::new("F Form · T/G Ring/Ecken · X Maske an/aus"));
-        l.push(Line::new("D Freiform zeichnen · R Kanten glätten"));
-        l.push(Line::new("Tab nächste · N neu · Leertaste vor den Kopf · Entf löschen"));
-        l.push(Line::new("E fertig (speichert automatisch)"));
-        return Some(l);
+        v.push(Line::dim(all_keys));
+        for (en, de) in [
+            ("Arrows move · PgUp/PgDn farther/closer", "Pfeile verschieben · Bild↑/↓ weiter weg/näher"),
+            ("Alt+arrows rotate · Alt+PgUp/PgDn roll", "Alt+Pfeile drehen · Alt+Bild↑/↓ rollen"),
+            ("+/− size · J/L width · I/K height", "+/− Größe · J/L Breite · I/K Höhe"),
+            ("F shape · T/G ring/corners · X mask on/off", "F Form · T/G Ring/Ecken · X Maske an/aus"),
+            ("D draw freeform · R smooth edges", "D Freiform zeichnen · R Kanten glätten"),
+            ("Tab next · N new · Space to the front · Del delete", "Tab nächste · N neu · Leertaste vor den Kopf · Entf löschen"),
+            ("E done (saves automatically)", "E fertig (speichert automatisch)"),
+        ] {
+            v.push(Line::new(l.t(en, de)));
+        }
+        return Some(v);
     }
     if st.help {
-        let mut l = vec![Line::title("PitWindow – Hilfe")];
+        let mut v = vec![Line::title(l.t("PitWindow – Help", "PitWindow – Hilfe"))];
         match profile.map(|i| &cfg.games[i]) {
-            Some(g) => l.push(Line::dim(format!("Profil: {} · {} Maske(n){}", g.name, g.masks.len(), if g.enabled { "" } else { " · Profil aus" }))),
-            None => l.push(Line::dim(format!("Kein Profil für {exe}"))),
+            Some(g) => {
+                let n = g.masks.len();
+                let off = if g.enabled { "" } else { l.t(" · profile off", " · Profil aus") };
+                v.push(Line::dim(match l {
+                    Lang::En => format!("Profile: {} · {n} mask(s){off}", g.name),
+                    Lang::De => format!("Profil: {} · {n} Maske(n){off}", g.name),
+                }))
+            }
+            None => v.push(Line::dim(l.t(format!("No profile for {exe}"), format!("Kein Profil für {exe}")))),
         }
         if !cfg.enabled {
-            l.push(Line::warn("PitWindow ist in den Einstellungen ausgeschaltet."));
+            v.push(Line::warn(l.t("PitWindow is switched off in the settings.", "PitWindow ist in den Einstellungen ausgeschaltet.")));
         }
-        l.push(Line::new("Strg+Umschalt+E  Masken bearbeiten"));
-        l.push(Line::new("Strg+Umschalt+P  Masken ein/aus"));
-        l.push(Line::new("Strg+Umschalt+H  diese Hilfe schließen"));
-        l.push(Line::dim(format!(
-            "Key-Farbe R{} G{} B{} – in Virtual Desktop gleich einstellen",
-            cfg.key_color[0], cfg.key_color[1], cfg.key_color[2]
-        )));
+        v.push(Line::new(l.t("Ctrl+Shift+E  edit masks", "Strg+Umschalt+E  Masken bearbeiten")));
+        v.push(Line::new(l.t("Ctrl+Shift+P  masks on/off", "Strg+Umschalt+P  Masken ein/aus")));
+        v.push(Line::new(l.t("Ctrl+Shift+H  close this help", "Strg+Umschalt+H  diese Hilfe schließen")));
+        let [r, g, b] = cfg.key_color;
+        v.push(Line::dim(match l {
+            Lang::En => format!("Key color R{r} G{g} B{b} – set the same in Virtual Desktop"),
+            Lang::De => format!("Key-Farbe R{r} G{g} B{b} – in Virtual Desktop gleich einstellen"),
+        }));
         if let Some(t) = toast {
-            l.push(Line::warn(t));
+            v.push(Line::warn(t));
         }
-        return Some(l);
+        return Some(v);
     }
     toast.map(|t| vec![Line::new(t)])
 }
@@ -542,11 +589,12 @@ pub fn hud_lines(st: &EditState, cfg: &Config, profile: Option<usize>, exe: &str
 #[cfg(test)]
 mod tests {
     use super::*;
+    use pitwindow_core::lang::Language;
 
     fn setup() -> (EditState, Config, Option<usize>) {
         let mut st = EditState::default();
         st.editing = true;
-        let cfg = Config::default();
+        let cfg = Config { language: Language::De, ..Config::default() };
         (st, cfg, Some(0))
     }
 
@@ -658,6 +706,17 @@ mod tests {
         let before = cfg.clone();
         assert!(!apply(Action::Draw, &mut st, &mut cfg, &mut p, "x.exe", None, t));
         assert_eq!(cfg, before);
+    }
+
+    #[test]
+    fn hud_follows_language() {
+        let (st, mut cfg, p) = setup();
+        let now = Instant::now();
+        assert!(hud_lines(&st, &cfg, p, "x.exe", now).unwrap()[0].text.contains("bearbeiten"));
+        cfg.language = Language::En;
+        let lines = hud_lines(&st, &cfg, p, "x.exe", now).unwrap();
+        assert!(lines[0].text.contains("Edit masks"));
+        assert!(lines.iter().any(|l| l.text.contains("40.0 × 40.0 cm")), "{:?}", lines.iter().map(|l| &l.text).collect::<Vec<_>>());
     }
 
     #[test]

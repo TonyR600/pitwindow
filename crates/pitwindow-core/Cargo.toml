@@ -2,6 +2,7 @@
 name = "pitwindow-core"
 version = "0.1.0"
 edition = "2024"
+license = "MIT"
 
 [dependencies]
 fontdue = "0.9.5"

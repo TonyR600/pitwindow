@@ -4,7 +4,9 @@ PitWindow lässt dich in VR-Rennspielen an festgelegten Stellen die echte Umgebu
 
 **So funktioniert es:** PitWindow legt im Spielbild an den gewünschten Stellen Flächen in einer Key-Farbe (Standard: Magenta). Virtual Desktop ersetzt genau diese Farbe durch das Kamerabild der Quest 3.
 
-![PitWindow-Programm mit Masken für Lenkrad, Button-Box, Schaltknauf und Handbremse](docs/screenshots/uebersicht.png)
+Dieselbe Anleitung steckt auch im Programm (*Anleitung* in der Seitenleiste), auf Deutsch und Englisch. English version: [GUIDE.md](GUIDE.md).
+
+![PitWindow-Programm mit Masken für Lenkrad, Button-Box, Schaltknauf und Handbremse](docs/screenshots/de/overview.png)
 
 ## Einmalig einrichten
 
@@ -14,15 +16,17 @@ PitWindow lässt dich in VR-Rennspielen an festgelegten Stellen die echte Umgebu
    - Falls am Rand der Masken ein dünner farbiger Saum bleibt, die Toleranz (Similarity/Smoothness) leicht erhöhen.
    - Die Farbe steht im Programm unter *Key-Farbe & Technik*:
 
-   ![Seite Key-Farbe & Technik](docs/screenshots/keyfarbe.png)
+   ![Seite Key-Farbe & Technik](docs/screenshots/de/keycolor.png)
 2. **PitWindow** aus dem Startmenü öffnen. Oben rechts muss „Layer aktiv“ stehen. Falls nicht, links unten *System* öffnen und auf *Installieren* drücken.
 3. Spiel wie gewohnt über Virtual Desktop starten (bei LMU, ACE und AC Rally auch über den Sim-QVFR-Launcher).
+
+**Sprache:** PitWindow richtet sich nach der Anzeigesprache von Windows. Umschalten geht oben in der Titelleiste mit *EN | DE* oder unter *Key-Farbe & Technik › Sprache*. Die Texte im Headset wechseln mit.
 
 ## Masken einstellen
 
 Am einfachsten geht das **im Headset**, während das Spiel läuft. Alle Tasten werden zusammen mit **Strg+Umschalt** gedrückt. Im Programm stehen sie unter *Tastenkürzel*:
 
-![Seite Tastenkürzel](docs/screenshots/tastenkuerzel.png)
+![Seite Tastenkürzel](docs/screenshots/de/hotkeys.png)
 
 **Allgemein**
 
@@ -93,7 +97,7 @@ Statt Ellipse oder Rechteck kannst du die Umrisse selbst festlegen, zum Beispiel
 
 **Im Desktop-Programm:** Bei der Maske die Form „Freiform“ wählen und *Form zeichnen* drücken.
 
-![Freiform-Editor mit der Maske für den Schaltknauf](docs/screenshots/freiform.png)
+![Freiform-Editor mit der Maske für den Schaltknauf](docs/screenshots/de/freeform.png)
 
 - Klick ins Bild setzt einen Punkt, ein Klick auf eine Kante fügt dort einen ein.
 - Punkte lassen sich ziehen, Rechtsklick löscht einen.
@@ -121,7 +125,7 @@ Im **Desktop-Programm** lassen sich alle Werte auch per Zahl ändern, Spiele hin
 - **Kabel:** Virtual Desktop kann im Beta-Zweig auch per USB-Kabel streamen, der Passthrough funktioniert dort genauso.
 - **Spiele:** Funktioniert mit allen OpenXR-Spielen mit Direct3D 11 oder 12 (LMU, ACE, AC Rally, …). Spiele, die SteamVR/OpenVR nutzen, laufen nicht über OpenXR und bekommen keine Masken.
 - **Verankerung:** Standard ist „Raumfest“. Dann bleiben die Masken am Lenkrad, auch wenn du im Spiel die Ansicht neu zentrierst.
-- **Sim-QVFR:** Beide Werkzeuge hängen sich in OpenXR ein und sollten zusammen laufen. Getestet ist das Zusammenspiel noch nicht. Bei Problemen PitWindow für das Spiel ausschalten und Bescheid geben.
+- **Sim-QVFR:** Beide Werkzeuge hängen sich in OpenXR ein und sollten zusammen laufen. Getestet ist das Zusammenspiel noch nicht. Bei Problemen PitWindow für das Spiel ausschalten.
 
 ## Wenn etwas nicht geht
 

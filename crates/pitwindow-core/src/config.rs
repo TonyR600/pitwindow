@@ -1,6 +1,7 @@
 //! Konfiguration (TOML). Eine Datei fuer alles: Key-Farbe, Tastenkuerzel und
 //! pro Spiel (erkannt am Namen der .exe) eine Liste von Masken.
 
+use crate::lang::{Lang, Language};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 
@@ -26,20 +27,20 @@ impl Shape {
         Shape::Polygon,
     ];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, l: Lang) -> &'static str {
         match self {
             Shape::Ellipse => "Ellipse",
-            Shape::Rectangle => "Rechteck",
-            Shape::RoundedRectangle => "Abgerundetes Rechteck",
+            Shape::Rectangle => l.t("Rectangle", "Rechteck"),
+            Shape::RoundedRectangle => l.t("Rounded rectangle", "Abgerundetes Rechteck"),
             Shape::Ring => "Ring",
-            Shape::Polygon => "Freiform",
+            Shape::Polygon => l.t("Freeform", "Freiform"),
         }
     }
 
-    pub fn short_label(self) -> &'static str {
+    pub fn short_label(self, l: Lang) -> &'static str {
         match self {
-            Shape::RoundedRectangle => "Abgerundet",
-            s => s.label(),
+            Shape::RoundedRectangle => l.t("Rounded", "Abgerundet"),
+            s => s.label(l),
         }
     }
 
@@ -61,10 +62,10 @@ pub enum Anchor {
 }
 
 impl Anchor {
-    pub fn label(self) -> &'static str {
+    pub fn label(self, l: Lang) -> &'static str {
         match self {
-            Anchor::Stage => "Raumfest (empfohlen)",
-            Anchor::Local => "Sitzposition (wandert beim Zentrieren mit)",
+            Anchor::Stage => l.t("Room-fixed", "Raumfest"),
+            Anchor::Local => l.t("Seated", "Sitzposition"),
         }
     }
 }
@@ -102,7 +103,7 @@ pub const SMOOTH_STEPS: usize = 10;
 impl Default for Mask {
     fn default() -> Self {
         Mask {
-            name: "Lenkrad".into(),
+            name: crate::lang::system().t("Wheel", "Lenkrad").into(),
             enabled: true,
             shape: Shape::Ellipse,
             width: 0.40,
@@ -170,7 +171,7 @@ impl Mask {
             *r = wrap_degrees(*r);
         }
         if self.name.trim().is_empty() {
-            self.name = "Maske".into();
+            self.name = crate::lang::system().t("Mask", "Maske").into();
         }
         self.points.retain(|p| p[0].is_finite() && p[1].is_finite());
         for p in &mut self.points {
@@ -257,7 +258,7 @@ pub struct GameProfile {
 impl Default for GameProfile {
     fn default() -> Self {
         GameProfile {
-            name: "Neues Spiel".into(),
+            name: crate::lang::system().t("New game", "Neues Spiel").into(),
             exe: String::new(),
             enabled: true,
             anchor: Anchor::Stage,
@@ -306,6 +307,8 @@ pub struct Config {
     pub key_color: [u8; 3],
     /// Aufloesung der Masken-Texturen (Pixel pro Meter).
     pub pixels_per_meter: f32,
+    /// Language of the desktop program and the headset texts.
+    pub language: Language,
     pub hotkeys: Hotkeys,
     pub games: Vec<GameProfile>,
 }
@@ -316,6 +319,7 @@ impl Default for Config {
             enabled: true,
             key_color: [255, 0, 255],
             pixels_per_meter: 800.0,
+            language: Language::Auto,
             hotkeys: Hotkeys::default(),
             games: default_games(),
         }
@@ -336,6 +340,11 @@ pub fn default_games() -> Vec<GameProfile> {
 }
 
 impl Config {
+    /// Language actually used (resolves "auto").
+    pub fn lang(&self) -> Lang {
+        self.language.resolve()
+    }
+
     pub fn sanitize(&mut self) {
         if !self.pixels_per_meter.is_finite() {
             self.pixels_per_meter = 800.0;
@@ -362,9 +371,10 @@ impl Config {
     pub fn to_toml(&self) -> String {
         let body = toml::to_string_pretty(self).unwrap_or_default();
         format!(
-            "# PitWindow-Einstellungen. Wird vom Desktop-Programm und im Spiel\n\
-             # (Strg+Umschalt+E) automatisch geschrieben. Haendisch aendern geht auch.\n\
-             # Laengen in Metern, Winkel in Grad, key_color als [R, G, B].\n\n{body}"
+            "# PitWindow settings. Written by the desktop program and in game\n\
+             # (Ctrl+Shift+E). Editing by hand works too.\n\
+             # Lengths in meters, angles in degrees, key_color as [R, G, B],\n\
+             # language = \"auto\", \"en\" or \"de\".\n\n{body}"
         )
     }
 
