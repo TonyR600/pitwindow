@@ -1,0 +1,9 @@
+[package]
+name = "pitwindow"
+version = "0.2.0"
+edition = "2024"
+
+[dependencies]
+gpui-kit = "1.0.0"
+pitwindow-core = { version = "0.1.0", path = "../pitwindow-core" }
+winreg = "0.56.0"

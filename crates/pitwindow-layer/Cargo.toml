@@ -1,0 +1,13 @@
+[package]
+name = "pitwindow-layer"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "pitwindow_layer"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+openxr-sys = "0.15.0"
+pitwindow-core = { version = "0.1.0", path = "../pitwindow-core" }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D12", "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_System_LibraryLoader", "Win32_Security"] }
